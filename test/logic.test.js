@@ -3,9 +3,10 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { STATUS, taiwanToday, termsState, activeOperators, nearestLots, formatDistance, parseAddress, placeQueries, pickPlaces, parseCoordinates, directionsUrl, circlePolygon, distanceM } from '../site/logic.js';
 import { toLot } from '../scripts/lots.mjs';
+import { parseList, toMochiLots } from '../scripts/mochi.mjs';
 
 const json = (f) => JSON.parse(readFileSync(new URL(`../site/data/${f}`, import.meta.url)));
-const { lots } = json('lots.json');
+const lots = [...json('lots.json').lots, ...json('mochi.json').lots];
 const benefit = json('benefit.json');
 
 test('場站資料完整', () => {
@@ -102,4 +103,18 @@ test('範圍圈半徑正確且封閉', () => {
   const [ring] = circlePolygon(c, 1000).geometry.coordinates;
   assert.deepEqual(ring[0], ring.at(-1));
   for (const [lng, lat] of ring) assert.ok(Math.abs(distanceM(c, { lat, lng }) - 1000) < 5);
+});
+
+test('車麻吉：兩份標示一致才算可折抵', () => {
+  const md = `### 台北市\n\n| 場站 | 地址 | 上海 | 中信 |\n| -- | -- | -- | -- |\n| 甲停車場 | 信義區市府路1號 | ❌ | ✅ |\n| 乙停車場 | 信義區市府路2號 | ✅ | ❌ |\n\n### 基隆市\n\n<table><tbody><tr><th>場站</th><th>地址</th><th>中信</th></tr><tr><td>丙</td><td>仁愛區仁二路3號</td><td align="center">✅</td></tr></tbody></table>`;
+  const list = parseList(md);
+  assert.deepEqual(list.map((r) => [r.name, r.ctbc]), [['甲停車場', true], ['乙停車場', false], ['丙', true]]);
+  const poi = (id, name, city, address, tagged, lat = 25) => ({ id: `${id}-------`, name, cooperation_state: 'in_cooperated', lat, lng: 121.5, detail: { city, address }, collection_ids: tagged ? ['t'] : [] });
+  const { lots: out, unmatched, invalid } = toMochiLots([
+    poi('1', '甲停車場', '台北市', '台北市信義區市府路1號', true), poi('2', '乙停車場', '台北市', '信義區市府路2號', false),
+    poi('3', '別名', '基隆市', '基隆市仁愛區仁二路3號', false), poi('4', '無標示', '台北市', 'x', false), poi('5', '壞座標', '台北市', 'y', true, 0),
+  ], [{ id: 't', id_description: 'parkinglot_promo_ctbc' }], list);
+  assert.deepEqual(out.map((l) => [l.name, l.status]), [['甲', 'ok'], ['乙', 'none'], ['別名', 'unknown']]);
+  assert.equal(out[1].address, '台北市信義區市府路2號');
+  assert.deepEqual([unmatched.length, invalid], [0, ['壞座標']]);
 });

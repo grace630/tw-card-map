@@ -1,4 +1,4 @@
-import { STATUS, taiwanToday, termsState, activeOperators, nearestLots, formatDistance, placeQueries, pickPlaces, parseCoordinates, directionsUrl } from './logic.js';
+import { OPERATORS, STATUS, taiwanToday, termsState, activeOperators, nearestLots, formatDistance, placeQueries, pickPlaces, parseCoordinates, directionsUrl } from './logic.js';
 import { createMap } from './map.js';
 
 const MAX_LIST = 30;
@@ -35,6 +35,12 @@ async function getJson(url) {
   return res.json();
 }
 
+function operatorTag(lot) {
+  const node = el('span', 'operator', OPERATORS[lot.op].name);
+  node.style.setProperty('--op', OPERATORS[lot.op].color);
+  return node;
+}
+
 function badge(lot) {
   const node = el('p', 'badge', STATUS[lot.status].label);
   node.style.color = STATUS[lot.status].color;
@@ -50,8 +56,9 @@ function goLink(lot, text) {
 
 function popup(lot) {
   const box = el('div', 'popup');
-  box.append(el('h2', '', `台灣聯通 ${lot.name}`), badge(lot));
+  box.append(el('h2', '', lot.name), operatorTag(lot), badge(lot));
   if (lot.note) box.append(el('p', '', lot.note));
+  if (lot.status !== 'none') box.append(el('p', 'sub how', OPERATORS[lot.op].how));
   const info = el('div');
   info.append(el('p', '', lot.address));
   const limits = [lot.height && `限高 ${lot.height} 公尺`, lot.tower && '機械車塔'].filter(Boolean);
@@ -63,7 +70,8 @@ function popup(lot) {
 }
 
 function visibleLots() {
-  return nearestLots(lots, center, { showAll: $('showAll').checked, minHeight: Number($('height').value) });
+  const operators = new Set([...document.querySelectorAll('#operatorFilter input:checked')].map((i) => i.value));
+  return nearestLots(lots, center, { showAll: $('showAll').checked, minHeight: Number($('height').value), operators });
 }
 
 function fitNearby() {
@@ -87,6 +95,7 @@ function render() {
     button.type = 'button';
     button.append(el('span', 'name', lot.name), el('span', 'sub', lot.address));
     const meta = el('span', 'meta', formatDistance(lot.distance));
+    meta.append(operatorTag(lot));
     if (lot.height) meta.append(el('span', 'sub', `限高 ${lot.height} 公尺`));
     if (lot.status !== 'ok') {
       const tag = el('span', 'tag', STATUS[lot.status].label);
@@ -201,10 +210,19 @@ function showBenefit(benefit, today) {
 }
 
 try {
-  const [benefit, data] = await Promise.all([getJson('data/benefit.json'), getJson('data/lots.json')]);
-  lots = data.lots;
+  const [benefit, taiwan, mochi] = await Promise.all(['benefit', 'lots', 'mochi'].map((f) => getJson(`data/${f}.json`)));
+  lots = [...taiwan.lots.map((l) => ({ ...l, op: 'taiwan' })), ...mochi.lots.map((l) => ({ ...l, op: 'mochi' }))];
+  for (const [id, { name, color }] of Object.entries(OPERATORS)) {
+    const label = el('label');
+    label.style.setProperty('--op', color);
+    const input = el('input');
+    input.type = 'checkbox'; input.value = id; input.checked = true;
+    label.append(input, name);
+    $('operatorFilter').append(label);
+  }
+  $('operatorFilter').addEventListener('change', render);
   showBenefit(benefit, taiwanToday());
-  $('footer').append('場站資料：', link('台灣聯通官網', data.source), `，${data.updated} 更新。「可信用卡折抵」依業者標示，未區分銀行，實際以現場與銀行公告為準。搜尋的文字會送到 OpenStreetMap 查詢。非中國信託或台灣聯通官方網站。`);
+  $('footer').append('場站資料：', link('台灣聯通', taiwan.source), `（${taiwan.updated}，標示未區分銀行）、`, link('車麻吉', mochi.source), `（${mochi.updated}，標示適用中信）。實際以現場、App 與銀行公告為準。搜尋的文字會送到 OpenStreetMap 查詢。非中國信託或停車場業者的官方網站。`);
   $('filters').addEventListener('submit', (e) => e.preventDefault());
   $('height').addEventListener('change', render);
   $('showAll').addEventListener('change', render);

@@ -1,6 +1,6 @@
 // 地圖層：MapLibre GL JS + OpenFreeMap（免費、免 key）。
 import * as maplibregl from './vendor/maplibre/maplibre-gl.mjs';
-import { STATUS, circlePolygon } from './logic.js';
+import { OPERATORS, STATUS, circlePolygon } from './logic.js';
 
 const STYLE = 'https://tiles.openfreemap.org/styles/liberty';
 const HIDDEN = /one_way|oneway|building-3d|shield|ne2_shaded|natural_earth/;
@@ -60,21 +60,22 @@ export async function createMap(container, center, { popupFor, onPopup }) {
   });
 
   for (const [status, { color }] of Object.entries(STATUS)) map.addImage(`pin-${status}`, pinImage(color), { pixelRatio: 2 });
+  for (const [op, { color }] of Object.entries(OPERATORS)) map.addImage(`pin-${op}`, pinImage(color), { pixelRatio: 2 });
   map.addSource('range', { type: 'geojson', data: empty });
   map.addSource('lots', { type: 'geojson', data: empty, cluster: true, clusterRadius: 46, clusterMaxZoom: 13 });
   map.addLayer({ id: 'range-fill', type: 'fill', source: 'range', paint: { 'fill-color': '#1a73e8', 'fill-opacity': 0.06 } });
   map.addLayer({ id: 'range-line', type: 'line', source: 'range', paint: { 'line-color': '#1a73e8', 'line-width': 1.5, 'line-opacity': 0.6 } });
   map.addLayer({ id: 'clusters', type: 'circle', source: 'lots', filter: ['has', 'point_count'], paint: {
-    'circle-color': '#00697a', 'circle-radius': ['step', ['get', 'point_count'], 17, 10, 21, 30, 26],
-    'circle-stroke-width': 5, 'circle-stroke-color': '#00697a', 'circle-stroke-opacity': 0.25 } });
+    'circle-color': '#2f4a54', 'circle-radius': ['step', ['get', 'point_count'], 17, 10, 21, 30, 26],
+    'circle-stroke-width': 5, 'circle-stroke-color': '#2f4a54', 'circle-stroke-opacity': 0.25 } });
   map.addLayer({ id: 'cluster-count', type: 'symbol', source: 'lots', filter: ['has', 'point_count'],
     layout: { 'text-field': ['get', 'point_count_abbreviated'], 'text-font': ['Noto Sans Bold'], 'text-size': 14, 'text-allow-overlap': true }, paint: { 'text-color': '#fff' } });
   map.addLayer({ id: 'pins', type: 'symbol', source: 'lots', filter: ['!', ['has', 'point_count']],
     layout: {
-      'icon-image': ['concat', 'pin-', ['get', 'status']], 'icon-anchor': 'bottom', 'icon-allow-overlap': true,
+      'icon-image': ['concat', 'pin-', ['get', 'pin']], 'icon-anchor': 'bottom', 'icon-allow-overlap': true,
       'text-field': ['get', 'name'], 'text-font': ['Noto Sans Bold'], 'text-size': 13, 'text-anchor': 'top', 'text-offset': [0, 0.1], 'text-optional': true,
     },
-    paint: { 'text-color': ['match', ['get', 'status'], ...Object.entries(STATUS).flatMap(([k, v]) => [k, v.color]), '#333'], 'text-halo-color': '#fff', 'text-halo-width': 2 } });
+    paint: { 'text-color': ['match', ['get', 'pin'], ...Object.entries({ ...STATUS, ...OPERATORS }).flatMap(([k, v]) => [k, v.color]), '#333'], 'text-halo-color': '#fff', 'text-halo-width': 2 } });
 
   let lots = new Map();
   let popup = null;
@@ -117,7 +118,7 @@ export async function createMap(container, center, { popupFor, onPopup }) {
     setLots(list) {
       popup?.remove();
       lots = new Map(list.map((l) => [l.id, l]));
-      map.getSource('lots').setData({ type: 'FeatureCollection', features: list.map((l) => point(l, { id: l.id, name: l.name, status: l.status })) });
+      map.getSource('lots').setData({ type: 'FeatureCollection', features: list.map((l) => point(l, { id: l.id, name: l.name, pin: l.status === 'ok' ? l.op : l.status })) });
     },
     setPlace(place, name, radius) {
       map.getSource('range').setData(place ? circlePolygon(place, radius) : empty);

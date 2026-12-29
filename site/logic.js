@@ -1,4 +1,9 @@
 // 純計算邏輯，不碰 DOM，方便測試。
+export const OPERATORS = {
+  taiwan: { name: '台灣聯通', color: '#00697a', how: '出場時用實體卡在繳費機過卡' },
+  mochi: { name: '車麻吉', color: '#6d3fb0', how: '先在車麻吉 App 綁車牌和中信卡，開啟自動折抵；離場直接開到閘門，不要先操作繳費機' },
+};
+
 export const STATUS = {
   ok: { label: '可信用卡折抵', color: '#00697a' },
   limited: { label: '折抵有限制', color: '#b25b00' },
@@ -26,9 +31,9 @@ export function distanceM(a, b) {
 
 export const formatDistance = (m) => (m < 1000 ? `${Math.round(m / 10) * 10} 公尺` : `${(m / 1000).toFixed(1)} 公里`);
 
-export function nearestLots(lots, center, { showAll, minHeight = 0 }) {
+export function nearestLots(lots, center, { showAll, minHeight = 0, operators }) {
   return lots
-    .filter((l) => (showAll || l.status === 'ok' || l.status === 'limited') && !(l.height && l.height < minHeight))
+    .filter((l) => (!operators || operators.has(l.op)) && (showAll || l.status === 'ok' || l.status === 'limited') && !(l.height && l.height < minHeight))
     .map((l) => ({ ...l, distance: distanceM(center, l) }))
     .sort((a, b) => a.distance - b.distance);
 }

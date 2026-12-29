@@ -23,6 +23,7 @@
   <p id="status" role="status">載入中…</p>
   <div id="choices" hidden><p>不是這裡？選其他結果</p><ul></ul></div>
   <form id="filters">
+    <div id="operatorFilter" role="group" aria-label="停車場業者"></div>
     <label><span>車高</span><select id="height"><option value="0">不限</option><option value="1.55">1.55 公尺</option><option value="1.7">1.7 公尺</option><option value="1.8">1.8 公尺</option><option value="2">2 公尺</option></select></label>
     <label><input id="showAll" type="checkbox">含不適用場站</label>
   </form>
@@ -32,7 +33,9 @@
     <summary>使用條件</summary>
     <p>前期帳單達到任一門檻，當月才能使用：</p>
     <ul id="thresholds"></ul>
-    <p>出場時用<b>實體卡</b>在繳費機過卡，Apple Pay、Google Pay 不適用。正附卡與名下所有中信卡合併計算次數。稅款、學費、電信費等不計入門檻。</p>
+    <p><b>台灣聯通：</b>出場時用實體卡在繳費機過卡，Apple Pay、Google Pay 不適用。</p>
+    <p><b>車麻吉：</b>先在 App 綁定車牌與中信卡，開啟「自動折抵卡友停車優惠」。離場直接開到閘門，先操作繳費機就無法折抵。台北市公有停車場要提前綁定並同意條款。</p>
+    <p>每日只能在一家停車場使用一次。正附卡與名下所有中信卡合併計算次數。稅款、學費、電信費等不計入門檻。</p>
     <p><a id="eligibility" target="_blank" rel="noopener">使用說明</a>　<a id="source" target="_blank" rel="noopener">官方條款</a></p>
   </details>
   <details>
