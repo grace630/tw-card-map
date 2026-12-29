@@ -17,6 +17,10 @@
 
 場站狀態：`ok` 業者標示可信用卡折抵、`limited` 站名註明限制、`unknown` 未標示、`none` 註明無配合信用卡優惠。
 
+## 地圖
+
+MapLibre GL JS（BSD-3-Clause）搭配 OpenFreeMap 向量底圖，免費、免 key，但公用服務不保證可用性。
+
 ## 限制
 
 - 地點搜尋使用 OpenStreetMap Nominatim 公用服務（每秒最多 1 次、不可做輸入中自動完成），部分門牌或店名可能找不到。

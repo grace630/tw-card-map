@@ -3,10 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#00697a">
 <title>鼎極卡停車地圖</title>
 <link rel="icon" href="data:,">
-<link rel="stylesheet" href="vendor/leaflet/leaflet.css">
-<link rel="stylesheet" href="vendor/markercluster/MarkerCluster.css">
+<link rel="preconnect" href="https://tiles.openfreemap.org" crossorigin>
+<link rel="stylesheet" href="vendor/maplibre/maplibre-gl.css">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -16,11 +17,16 @@
     <p>每日 1 次，最多免費停 2 小時，每月 10 次</p>
   </header>
   <form id="placeForm" role="search">
-    <label for="place">要去哪裡</label>
-    <div><input id="place" type="search" placeholder="輸入地址或店名" autocomplete="off" enterkeyhint="search" required><button id="placeButton" type="submit">搜尋</button></div>
+    <input id="place" type="search" aria-label="輸入地址或店名" placeholder="輸入地址或店名" autocomplete="off" enterkeyhint="search" required>
+    <button id="placeButton" type="submit">搜尋</button>
   </form>
   <p id="status" role="status">載入中…</p>
   <div id="choices" hidden><p>不是這裡？選其他結果</p><ul></ul></div>
+  <form id="filters">
+    <label><span>車高</span><select id="height"><option value="0">不限</option><option value="1.55">1.55 公尺</option><option value="1.7">1.7 公尺</option><option value="1.8">1.8 公尺</option><option value="2">2 公尺</option></select></label>
+    <label><input id="showAll" type="checkbox">含不適用場站</label>
+  </form>
+  <ol id="list"></ol>
   <p id="terms" class="notice" hidden></p>
   <details>
     <summary>使用條件</summary>
@@ -34,22 +40,16 @@
     <p>這些業者也適用，但場站尚未放進地圖：</p>
     <ul id="operators"></ul>
   </details>
-  <form id="filters">
-    <label>車高<select id="height"><option value="0">不限</option><option value="1.55">1.55 公尺</option><option value="1.7">1.7 公尺</option><option value="1.8">1.8 公尺</option><option value="2">2 公尺</option></select></label>
-    <label class="check"><input id="showAll" type="checkbox">也顯示不適用的場站</label>
-  </form>
-  <ol id="list"></ol>
   <footer id="footer"></footer>
 </aside>
 <main>
   <div id="map" aria-label="停車場地圖"></div>
+  <p id="mapError" hidden>地圖無法載入，左側清單與導航仍可使用。</p>
   <div class="map-actions">
+    <button id="search" type="button">搜尋這一帶</button>
     <button id="locate" type="button">我的位置</button>
-    <button id="search" type="button">以此處排序</button>
   </div>
 </main>
-<script src="vendor/leaflet/leaflet.js"></script>
-<script src="vendor/markercluster/leaflet.markercluster.js"></script>
 <script type="module" src="app.js"></script>
 </body>
 </html>

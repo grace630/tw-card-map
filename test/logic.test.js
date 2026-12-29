@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { STATUS, taiwanToday, termsState, activeOperators, nearestLots, formatDistance, addressQueries, parsePlaces, directionsUrl } from '../site/logic.js';
+import { STATUS, taiwanToday, termsState, activeOperators, nearestLots, formatDistance, addressQueries, parsePlaces, directionsUrl, circlePolygon, distanceM } from '../site/logic.js';
 import { toLot } from '../scripts/lots.mjs';
 
 const json = (f) => JSON.parse(readFileSync(new URL(`../site/data/${f}`, import.meta.url)));
@@ -69,4 +69,11 @@ test('搜尋結果去除重複，導航連結正確', () => {
   assert.deepEqual(parsePlaces([r, { ...r }]).map((p) => p.name), ['台北101']);
   assert.equal(parsePlaces([{ ...r, name: '' }])[0].name, '台北101');
   assert.equal(directionsUrl({ lat: 25, lng: 121 }), 'https://www.google.com/maps/dir/?api=1&destination=25,121&travelmode=driving');
+});
+
+test('範圍圈半徑正確且封閉', () => {
+  const c = { lat: 25, lng: 121.5 };
+  const [ring] = circlePolygon(c, 1000).geometry.coordinates;
+  assert.deepEqual(ring[0], ring.at(-1));
+  for (const [lng, lat] of ring) assert.ok(Math.abs(distanceM(c, { lat, lng }) - 1000) < 5);
 });

@@ -1,7 +1,7 @@
 import { STATUS, taiwanToday, termsState, activeOperators, nearestLots, formatDistance, addressQueries, parsePlaces, directionsUrl } from './logic.js';
+import { createMap } from './map.js';
 
-const L = window.L;
-const MAX_LIST = 40;
+const MAX_LIST = 30;
 const NEARBY_M = 1000;
 const NOMINATIM = 'https://nominatim.openstreetmap.org/search';
 const $ = (id) => document.getElementById(id);
@@ -22,30 +22,12 @@ function setStatus(text, isError = false) {
   $('status').classList.toggle('error', isError);
 }
 
-const map = L.map('map', { zoomControl: false }).setView([25.0478, 121.517], 15); // 預設台北車站
-L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-  maxZoom: 19,
-  attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> 貢獻者',
-}).addTo(map);
-L.control.zoom({ position: 'bottomright', zoomInTitle: '放大', zoomOutTitle: '縮小' }).addTo(map);
-L.control.scale({ imperial: false, position: 'bottomleft' }).addTo(map);
-const pins = L.markerClusterGroup({
-  maxClusterRadius: 44,
-  disableClusteringAtZoom: 16,
-  showCoverageOnHover: false,
-  iconCreateFunction: (c) => L.divIcon({ className: 'cluster', html: `<span>${c.getChildCount()}</span>`, iconSize: [42, 42] }),
-}).addTo(map);
-const lotIcons = Object.fromEntries(Object.keys(STATUS).map((status) => [status, L.divIcon({
-  className: `lot-pin ${status}`, html: '<span>P</span>', iconSize: [32, 32], iconAnchor: [16, 38], popupAnchor: [0, -36],
-})]));
-const placeIcon = L.divIcon({ className: 'place-pin', html: '<span></span>', iconSize: [22, 22] });
-const placePin = L.layerGroup().addTo(map);
-
+let map = null; // 底圖載入失敗時維持 null，清單和導航仍可使用
 let lots = [];
 let center = { lat: 25.0478, lng: 121.517 };
 let origin = '地圖中心';
-let place = null;
 let approximate = false;
+let placeName = '我的位置';
 
 async function getJson(url) {
   const res = await fetch(url);
@@ -75,60 +57,67 @@ function popup(lot) {
   const limits = [lot.height && `限高 ${lot.height} 公尺`, lot.tower && '機械車塔'].filter(Boolean);
   if (limits.length) info.append(el('p', 'sub', limits.join('・')));
   box.append(info);
-  if (lot.rate) { const rate = el('div'); rate.append(el('p', 'sub', lot.rate)); box.append(rate); }
+  if (lot.rate) { const rate = el('div', 'rate'); rate.append(el('p', 'sub', lot.rate)); box.append(rate); }
   box.append(goLink(lot, '用 Google 地圖導航'));
   return box;
 }
 
+function visibleLots() {
+  return nearestLots(lots, center, { showAll: $('showAll').checked, minHeight: Number($('height').value) });
+}
+
+function fitNearby() {
+  const found = visibleLots();
+  const near = found.filter((l) => l.distance <= NEARBY_M);
+  map?.fit([center, ...(near.length ? near : found.slice(0, 1))]);
+}
+
 function render() {
-  pins.clearLayers();
-  $('list').replaceChildren();
-  const found = nearestLots(lots, center, { showAll: $('showAll').checked, minHeight: Number($('height').value) });
+  const found = visibleLots();
   const nearby = found.filter((l) => l.distance <= NEARBY_M).length;
   const summary = !found.length ? '沒有符合條件的場站'
     : nearby ? `${origin}附近 1 公里內有 ${nearby} 個場站`
       : `${origin}附近 1 公里內沒有場站，最近的在 ${formatDistance(found[0].distance)}外`;
   setStatus(`${summary}（直線距離）${approximate ? '。找不到完整門牌，目前是大概位置' : ''}`);
-  found.forEach((lot, i) => {
-    const pin = L.marker([lot.lat, lot.lng], { icon: lotIcons[lot.status], title: lot.name, alt: `${lot.name}，${STATUS[lot.status].label}` })
-      .bindPopup(() => popup(lot), { minWidth: 220, maxWidth: 260, maxHeight: 240, autoPanPaddingTopLeft: [10, 64] })
-      .addTo(pins);
-    if (i >= MAX_LIST) return;
+  map?.setLots(found);
+  $('list').replaceChildren(...found.slice(0, MAX_LIST).map((lot) => {
     const li = el('li');
-    pin.on('popupopen', () => li.classList.add('active')).on('popupclose', () => li.classList.remove('active'));
+    li.dataset.id = lot.id;
     const button = el('button');
     button.type = 'button';
-    const state = el('span', 'sub', lot.status === 'ok' ? '' : STATUS[lot.status].label);
-    state.style.color = STATUS[lot.status].color;
-    button.append(el('span', 'name', lot.name), el('span', 'amount', formatDistance(lot.distance)), el('span', 'sub', lot.address), state);
-    button.addEventListener('click', () => { map.setView(pin.getLatLng(), Math.max(map.getZoom(), 16), { animate: false }); pins.zoomToShowLayer(pin, () => pin.openPopup()); });
+    button.append(el('span', 'name', lot.name), el('span', 'sub', lot.address));
+    const meta = el('span', 'meta', formatDistance(lot.distance));
+    if (lot.height) meta.append(el('span', 'sub', `限高 ${lot.height} 公尺`));
+    if (lot.status !== 'ok') {
+      const tag = el('span', 'tag', STATUS[lot.status].label);
+      tag.style.color = STATUS[lot.status].color;
+      meta.append(tag);
+    }
+    button.append(meta);
+    button.addEventListener('click', () => map?.focus(lot));
     li.append(button, goLink(lot, '導航'));
-    $('list').append(li);
-  });
+    return li;
+  }));
+}
+
+function markActive(id) {
+  document.body.classList.toggle('popup-open', id != null);
+  for (const li of $('list').children) li.classList.toggle('active', id != null && li.dataset.id === String(id));
 }
 
 function setOrigin(point, label, options = {}) {
   center = { lat: point.lat, lng: point.lng };
   origin = label;
-  place = options.place ?? null;
+  placeName = options.name ?? '我的位置';
   approximate = options.approximate ?? false;
-  placePin.clearLayers();
-  if (origin !== '地圖中心') {
-    L.circle(center, { radius: NEARBY_M, color: '#1f6feb', weight: 1.5, dashArray: '5 6', fillOpacity: 0.05, interactive: false }).addTo(placePin);
-    const name = place?.name ?? '我的位置';
-    L.marker(center, { icon: placeIcon, title: name, alt: name, zIndexOffset: 1000 })
-      .bindTooltip(name, { permanent: true, direction: 'top', offset: [0, -12] }).addTo(placePin);
-  }
+  map?.setPlace(label === '地圖中心' ? null : center, placeName, NEARBY_M);
   if (!options.keepChoices) $('choices').hidden = true;
   render();
 }
 
 function choosePlace(places, chosen, isApproximate) {
-  setOrigin(chosen, `「${chosen.name}」`, { place: chosen, approximate: isApproximate, keepChoices: true });
-  const found = nearestLots(lots, center, { showAll: $('showAll').checked, minHeight: Number($('height').value) });
-  const near = found.filter((l) => l.distance <= NEARBY_M);
-  const view = near.length ? near : found.slice(0, 1);
-  map.fitBounds(L.latLngBounds([center, ...view]), { padding: [30, 60], maxZoom: 16, animate: false });
+  setOrigin(chosen, `「${chosen.name}」`, { name: chosen.name, approximate: isApproximate, keepChoices: true });
+  fitNearby();
   const others = places.filter((p) => p !== chosen);
   $('choices').hidden = !others.length;
   $('choices').querySelector('ul').replaceChildren(...others.map((p) => {
@@ -172,8 +161,8 @@ function locate() {
   setStatus('正在取得位置…');
   navigator.geolocation.getCurrentPosition(({ coords }) => {
     setOrigin({ lat: coords.latitude, lng: coords.longitude }, '你');
-    map.setView(center, 15);
-  }, () => setStatus('無法取得位置，請允許定位，或移動地圖後按「以此處排序」。', true), { timeout: 10000, maximumAge: 60000 });
+    fitNearby();
+  }, () => setStatus('無法取得位置，請允許定位，或移動地圖後按「搜尋這一帶」。', true), { timeout: 10000, maximumAge: 60000 });
 }
 
 function showBenefit(benefit, today) {
@@ -204,10 +193,19 @@ try {
   $('filters').addEventListener('submit', (e) => e.preventDefault());
   $('height').addEventListener('change', render);
   $('showAll').addEventListener('change', render);
-  $('search').addEventListener('click', () => setOrigin(map.getCenter(), '地圖中心'));
+  $('search').addEventListener('click', () => map && setOrigin(map.getCenter(), '地圖中心'));
   $('placeForm').addEventListener('submit', (e) => { e.preventDefault(); findPlace($('place').value); });
   $('locate').addEventListener('click', locate);
   render();
+  try {
+    map = await createMap($('map'), center, { popupFor: popup, onPopup: markActive });
+    $('map').classList.add('ready');
+    if (origin === '地圖中心') map.setLots(visibleLots());
+    else { map.setPlace(center, placeName, NEARBY_M); map.setLots(visibleLots()); fitNearby(); }
+  } catch (err) {
+    console.error(err);
+    $('mapError').hidden = false;
+  }
 } catch (err) {
   console.error(err);
   setStatus('停車場資料載入失敗，請重新整理頁面。', true);

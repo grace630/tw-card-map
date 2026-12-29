@@ -55,3 +55,13 @@ export function parsePlaces(results) {
 }
 
 export const directionsUrl = (lot) => `https://www.google.com/maps/dir/?api=1&destination=${lot.lat},${lot.lng}&travelmode=driving`;
+
+export function circlePolygon(center, radius, steps = 72) {
+  const dLat = radius / 111195;
+  const dLng = dLat / Math.cos((center.lat * Math.PI) / 180);
+  const ring = Array.from({ length: steps + 1 }, (_, i) => {
+    const angle = ((i % steps) / steps) * 2 * Math.PI;
+    return [center.lng + dLng * Math.cos(angle), center.lat + dLat * Math.sin(angle)];
+  });
+  return { type: 'Feature', properties: {}, geometry: { type: 'Polygon', coordinates: [ring] } };
+}
