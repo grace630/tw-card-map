@@ -21,7 +21,7 @@ export function toLot(p) {
     id: Number(p.id),
     name: p.title.replace(/[(（][^)）]*[)）]/g, '').trim(),
     county: p.county,
-    address: (p.address || '').trim(),
+    address: (p.address || '').replace(/<br *\/?>/g, '；').trim(),
     lat: Number(p.latitude),
     lng: Number(p.longitude),
     status,
