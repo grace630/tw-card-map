@@ -215,8 +215,8 @@ function showBenefit(benefit, today) {
 }
 
 try {
-  const [benefit, taiwan, dodo, mochi] = await Promise.all(['benefit', 'lots', 'dodo', 'mochi'].map((f) => getJson(`data/${f}.json`)));
-  lots = mergeLots(taiwan.lots, dodo.lots, mochi.lots);
+  const [benefit, taiwan, dodo, mochi, tps] = await Promise.all(['benefit', 'lots', 'dodo', 'mochi', 'tps'].map((f) => getJson(`data/${f}.json`)));
+  lots = mergeLots(taiwan.lots, dodo.lots, mochi.lots, tps.lots);
   for (const [id, { name, color }] of Object.entries(OPERATORS)) {
     const label = el('label');
     label.style.setProperty('--op', color);
@@ -227,7 +227,7 @@ try {
   }
   $('operatorFilter').addEventListener('change', render);
   showBenefit(benefit, taiwanToday());
-  $('footer').append('場站資料：', link('台灣聯通', taiwan.source), `（${taiwan.updated}，標示未區分銀行）、`, link('嘟嘟房', dodo.source), `（${dodo.updated}，可用銀行含中信）、`, link('車麻吉', mochi.source), `（${mochi.updated}，標示適用中信）。實際以現場、App 與銀行公告為準。搜尋的文字會送到 OpenStreetMap 查詢。非中國信託或停車場業者的官方網站。`);
+  $('footer').append('場站資料：', link('台灣聯通', taiwan.source), `（${taiwan.updated}，標示未區分銀行）、`, link('嘟嘟房', dodo.source), `（${dodo.updated}，可用銀行含中信）、`, link('24TPS', tps.source), `（${tps.updated}，標示未區分銀行）、`, link('車麻吉', mochi.source), `（${mochi.updated}，標示適用中信）。實際以現場、App 與銀行公告為準。搜尋的文字會送到 OpenStreetMap 查詢。非中國信託或停車場業者的官方網站。`);
   $('filters').addEventListener('submit', (e) => e.preventDefault());
   $('height').addEventListener('change', render);
   $('showAll').addEventListener('change', render);

@@ -2,6 +2,7 @@
 export const OPERATORS = {
   taiwan: { name: '台灣聯通', color: '#00697a', how: '出場時用實體卡在繳費機過卡' },
   dodo: { name: '嘟嘟房', color: '#b0286a', how: '出場時用實體卡在繳費機過卡' },
+  tps: { name: '24TPS', color: '#2563b8', how: '出場時用實體卡在繳費機過卡' },
   mochi: { name: '車麻吉', color: '#6d3fb0', how: '先在車麻吉 App 綁車牌和中信卡，開啟自動折抵；離場直接開到閘門，不要先操作繳費機' },
 };
 
@@ -116,11 +117,12 @@ export function pickPlaces(results, query) {
 export const directionsUrl = (lot) => `https://www.google.com/maps/dir/?api=1&destination=${lot.approx ? encodeURIComponent(`${lot.name}停車場 ${lot.address}`) : `${lot.lat},${lot.lng}`}&travelmode=driving`;
 
 // 嘟嘟房和車麻吉是同一個停車場時，只留嘟嘟房那筆
-export function mergeLots(taiwan, dodo, mochi) {
+export function mergeLots(taiwan, dodo, mochi, tps = []) {
   const twins = new Set(dodo.map((l) => l.twin).filter(Boolean));
   return [
     ...taiwan.map((l) => ({ ...l, op: 'taiwan' })),
     ...dodo.map((l) => ({ ...l, op: 'dodo' })),
+    ...tps.map((l) => ({ ...l, op: 'tps' })),
     ...mochi.filter((l) => !twins.has(l.id)).map((l) => ({ ...l, op: 'mochi' })),
   ];
 }

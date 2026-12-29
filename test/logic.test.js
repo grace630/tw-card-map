@@ -4,10 +4,11 @@ import { readFileSync } from 'node:fs';
 import { STATUS, taiwanToday, termsState, activeOperators, mergeLots, nearestLots, formatDistance, parseAddress, placeQueries, pickPlaces, parseCoordinates, directionsUrl, circlePolygon, distanceM } from '../site/logic.js';
 import { toLot } from '../scripts/lots.mjs';
 import { decodeHtml, decodeMht, parseStations, toDodoLots } from '../scripts/dodo.mjs';
+import { parseTps, toTpsLots } from '../scripts/tps.mjs';
 import { parseList, toMochiLots } from '../scripts/mochi.mjs';
 
 const json = (f) => JSON.parse(readFileSync(new URL(`../site/data/${f}`, import.meta.url)));
-const lots = [...json('lots.json').lots, ...json('dodo.json').lots, ...json('mochi.json').lots];
+const lots = [...json('lots.json').lots, ...json('dodo.json').lots, ...json('tps.json').lots, ...json('mochi.json').lots];
 const benefit = json('benefit.json');
 
 test('場站資料完整', () => {
@@ -138,4 +139,11 @@ test('嘟嘟房：解析官網表格並與車麻吉合併', () => {
   assert.deepEqual(merged.map((l) => l.id), ['d-甲站', 'd-戊站', 'm-2', 'm-3']);
   assert.equal(nearestLots(merged, { lat: 25, lng: 121.5 }, { operators: new Set(['mochi']) }).length, 3);
   assert.match(directionsUrl({ name: '嘟嘟房 丙站', address: '南昌路二段', lat: 1, lng: 2, approx: true }), /destination=%E5/);
+});
+
+test('24TPS：去掉郵遞區號，沒有座標就不收錄', () => {
+  const rows = parseTps('<tr align="left"><td>忠孝三</td><td>115.台北市南港區忠孝東路7段528號</td></tr><tr align="left"><td>三重三</td><td>241新北市三重區中正北路 29 號地下 1層</td></tr>');
+  assert.deepEqual(rows.map((r) => r.address), ['台北市南港區忠孝東路7段528號', '新北市三重區中正北路29號地下1層']);
+  const { lots: out, missing } = toTpsLots(rows, { [rows[0].address]: { lat: 25.05, lng: 121.6, approx: true } });
+  assert.deepEqual([out[0].name, out[0].approx, missing.length], ['24TPS 忠孝三', true, 1]);
 });
