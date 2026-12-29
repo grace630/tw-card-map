@@ -1,9 +1,7 @@
-import { TYPES, taiwanToday, rankStores, overpassQuery, parseStores } from './logic.js';
+import { STATUS, taiwanToday, termsState, activeOperators, nearestLots, formatDistance } from './logic.js';
 
 const L = window.L;
-const OVERPASS = 'https://overpass-api.de/api/interpreter';
-const STORAGE_KEY = 'tw-card-map:cards';
-const MAX_LIST = 60;
+const MAX_LIST = 40;
 const $ = (id) => document.getElementById(id);
 
 function el(tag, className, text) {
@@ -11,6 +9,15 @@ function el(tag, className, text) {
   if (className) node.className = className;
   if (text != null) node.textContent = text;
   return node;
+}
+function link(text, href) {
+  const a = el('a', '', text);
+  a.href = href; a.target = '_blank'; a.rel = 'noopener';
+  return a;
+}
+function setStatus(text, isError = false) {
+  $('status').textContent = text;
+  $('status').classList.toggle('error', isError);
 }
 
 const map = L.map('map').setView([25.0478, 121.517], 15); // 預設台北車站
@@ -20,156 +27,102 @@ L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
 }).addTo(map);
 const pins = L.layerGroup().addTo(map);
 
-let data;
-let stores = null;
-let origin = null;
-let pending = null;
+let lots = [];
+let center = { lat: 25.0478, lng: 121.517 };
+let fromUser = false;
 
-function savedCards() {
-  try { return JSON.parse(localStorage.getItem(STORAGE_KEY)); } catch { return null; }
-}
-function saveCards(ids) {
-  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(ids)); } catch { /* 無痕模式等情況，不儲存也能用 */ }
+async function getJson(url) {
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(`${url}: HTTP ${res.status}`);
+  return res.json();
 }
 
-function chips(container, items, checked) {
-  for (const { value, label } of items) {
-    const wrap = el('label');
-    const input = el('input');
-    input.type = 'checkbox';
-    input.value = value;
-    input.checked = checked(value);
-    wrap.append(input, el('span', '', label));
-    container.append(wrap);
-  }
-}
-const selected = (id) => new Set([...$(id).querySelectorAll('input:checked')].map((i) => i.value));
-
-function setStatus(text, isError = false) {
-  $('status').textContent = text;
-  $('status').classList.toggle('error', isError);
+function badge(lot) {
+  const node = el('p', 'badge', STATUS[lot.status].label);
+  node.style.color = STATUS[lot.status].color;
+  return node;
 }
 
-const cardName = (id) => { const c = data.cards.find((x) => x.id === id); return `${c.bank} ${c.name}`; };
-const amountText = (o) => !o.eligible ? `滿 ${o.minSpend} 元適用` : `${o.type === 'redeem' ? '可折抵' : '約省'} ${o.amount} 元`;
-
-function popup(store) {
+function popup(lot) {
   const box = el('div', 'popup');
-  box.append(el('h2', '', store.name));
-  for (const o of store.offers) {
-    const item = el('div');
-    item.append(el('p', 'name', cardName(o.card)), el('p', 'amount', amountText(o)));
-    const terms = [`${TYPES[o.type]} ${o.percent}%`];
-    if (o.cap != null) terms.push(`上限 ${o.cap} 元`);
-    if (o.minSpend) terms.push(`最低消費 ${o.minSpend} 元`);
-    if (o.registration) terms.push('需登錄');
-    if (o.end) terms.push(`至 ${o.end}`);
-    item.append(el('p', 'sub', terms.join('・')));
-    if (o.note) item.append(el('p', 'sub', o.note));
-    if (/^https:\/\//.test(o.source || '')) {
-      const a = el('a', '', '優惠來源'); a.href = o.source; a.target = '_blank'; a.rel = 'noopener'; item.append(a);
-    }
-    box.append(item);
-  }
-  const nav = el('a', '', '用 Google 地圖開啟');
-  nav.href = `https://www.google.com/maps/search/?api=1&query=${store.lat},${store.lng}`;
-  nav.target = '_blank'; nav.rel = 'noopener';
-  box.append(nav);
+  box.append(el('h2', '', `台灣聯通 ${lot.name}`), badge(lot));
+  if (lot.note) box.append(el('p', '', lot.note));
+  const info = el('div');
+  info.append(el('p', '', lot.address));
+  const limits = [lot.height && `限高 ${lot.height} 公尺`, lot.tower && '機械車塔'].filter(Boolean);
+  if (limits.length) info.append(el('p', 'sub', limits.join('・')));
+  box.append(info);
+  if (lot.rate) { const rate = el('div'); rate.append(el('p', 'sub', lot.rate)); box.append(rate); }
+  box.append(link('用 Google 地圖導航', `https://www.google.com/maps/dir/?api=1&destination=${lot.lat},${lot.lng}`));
   return box;
 }
 
 function render() {
   pins.clearLayers();
   $('list').replaceChildren();
-  if (!stores) return;
-  const cards = selected('cards');
-  const types = selected('types');
-  if (!cards.size || !types.size) return setStatus('請至少選一張卡和一種優惠類型。');
-  const spend = Math.max(0, Number($('spend').value) || 0);
-  const ranked = rankStores(stores, data, { cards, types, spend, today: taiwanToday() });
-  if (!ranked.length) return setStatus('這個範圍沒有符合條件的店家，可以放大範圍或移動地圖再搜尋。');
-  setStatus(`找到 ${ranked.length} 家${ranked.length > MAX_LIST ? `，列出前 ${MAX_LIST} 家` : ''}，依優惠金額排序`);
-
-  ranked.slice(0, MAX_LIST).forEach((store) => {
-    const best = store.offers[0];
-    const color = !best.eligible ? '#7a898e' : best.type === 'redeem' ? '#b25b00' : '#00697a';
-    const li = el('li');
-    const pin = L.circleMarker([store.lat, store.lng], { radius: 9, color: '#fff', weight: 2, fillColor: color, fillOpacity: 1 })
-      .bindPopup(() => popup(store), { maxWidth: 260, maxHeight: 240, autoPanPaddingTopLeft: [10, 64] })
-      .on('popupopen', () => li.classList.add('active'))
-      .on('popupclose', () => li.classList.remove('active'))
+  const found = nearestLots(lots, center, { showAll: $('showAll').checked, minHeight: Number($('height').value) });
+  setStatus(`${found.length} 個場站，列出離${fromUser ? '你' : '地圖中心'}最近的 ${Math.min(found.length, MAX_LIST)} 個`);
+  found.forEach((lot, i) => {
+    const pin = L.circleMarker([lot.lat, lot.lng], { radius: 9, color: '#fff', weight: 2, fillColor: STATUS[lot.status].color, fillOpacity: 1 })
+      .bindPopup(() => popup(lot), { minWidth: 220, maxWidth: 260, maxHeight: 240, autoPanPaddingTopLeft: [10, 64] })
       .addTo(pins);
+    if (i >= MAX_LIST) return;
+    const li = el('li');
+    pin.on('popupopen', () => li.classList.add('active')).on('popupclose', () => li.classList.remove('active'));
     const button = el('button');
     button.type = 'button';
-    button.append(
-      el('span', 'name', store.name), el('span', 'amount', amountText(best)),
-      el('span', 'sub', `${cardName(best.card)}・${TYPES[best.type]}`), el('span', 'sub', `${Math.round(store.distance)} 公尺`),
-    );
+    const state = el('span', 'sub', lot.status === 'ok' ? '' : STATUS[lot.status].label);
+    state.style.color = STATUS[lot.status].color;
+    button.append(el('span', 'name', lot.name), el('span', 'amount', formatDistance(lot.distance)), el('span', 'sub', lot.address), state);
     button.addEventListener('click', () => { map.setView(pin.getLatLng(), Math.max(map.getZoom(), 16), { animate: false }); pin.openPopup(); });
     li.append(button);
     $('list').append(li);
   });
 }
 
-async function search(center = map.getCenter()) {
-  pending?.abort();
-  const request = pending = new AbortController();
-  const timer = setTimeout(() => request.abort(), 25000);
-  origin = { lat: center.lat, lng: center.lng };
-  stores = null;
-  render();
-  setStatus('正在搜尋附近店家…');
-  $('search').disabled = true;
-  try {
-    const res = await fetch(OVERPASS, {
-      method: 'POST',
-      body: new URLSearchParams({ data: overpassQuery(data.brands, origin, Number($('radius').value)) }),
-      signal: request.signal,
-    });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    const json = await res.json();
-    // Overpass 逾時會回 200，但在 remark 說明錯誤
-    if (json.remark && !json.elements?.length) throw new Error(json.remark);
-    if (request !== pending) return;
-    stores = parseStores(json, data.brands, origin);
-    render();
-  } catch (err) {
-    if (request !== pending) return;
-    console.error(err);
-    setStatus('店家資料暫時讀不到，請稍後按「搜尋此區域」再試。', true);
-  } finally {
-    clearTimeout(timer);
-    if (request === pending) $('search').disabled = false;
-  }
-}
-
 function locate() {
   if (!navigator.geolocation) return setStatus('這個瀏覽器不支援定位，請直接移動地圖。', true);
   setStatus('正在取得位置…');
   navigator.geolocation.getCurrentPosition(({ coords }) => {
-    const here = { lat: coords.latitude, lng: coords.longitude };
-    map.setView(here, 16);
-    search(here);
-  }, () => setStatus('無法取得位置，請允許定位，或移動地圖後按「搜尋此區域」。', true), { timeout: 10000, maximumAge: 60000 });
+    center = { lat: coords.latitude, lng: coords.longitude };
+    fromUser = true;
+    map.setView(center, 15);
+    render();
+  }, () => setStatus('無法取得位置，請允許定位，或移動地圖後按「以此處排序」。', true), { timeout: 10000, maximumAge: 60000 });
+}
+
+function showBenefit(benefit, today) {
+  const state = termsState(benefit, today);
+  const until = benefit.validUntil.replaceAll('-', '/');
+  if (state !== 'active') {
+    $('terms').textContent = state === 'expired'
+      ? `以下條件只到 ${until}，尚未確認新年度內容。停車前請先查看官方條款。`
+      : `以下條件到 ${until} 為止，下一年度尚未確認。`;
+    $('terms').hidden = false;
+  }
+  $('thresholds').append(...benefit.thresholds.map((t) => el('li', '', t)));
+  $('source').href = benefit.source;
+  $('eligibility').href = benefit.eligibility;
+  for (const o of activeOperators(benefit, today).filter((x) => !x.mapped)) {
+    const li = el('li');
+    li.append(link(o.name, o.url));
+    if (o.note) li.append(`：${o.note}`);
+    $('operators').append(li);
+  }
 }
 
 try {
-  const res = await fetch('data/offers.json');
-  if (!res.ok) throw new Error(`HTTP ${res.status}`);
-  data = await res.json();
-  $('sample').hidden = !data.isSample;
-  const saved = savedCards();
-  chips($('cards'), data.cards.map((c) => ({ value: c.id, label: `${c.bank} ${c.name}` })), (id) => !Array.isArray(saved) || saved.includes(id));
-  chips($('types'), Object.entries(TYPES).map(([value, label]) => ({ value, label })), () => true);
+  const [benefit, data] = await Promise.all([getJson('data/benefit.json'), getJson('data/lots.json')]);
+  lots = data.lots;
+  showBenefit(benefit, taiwanToday());
+  $('footer').append('場站資料：', link('台灣聯通官網', data.source), `，${data.updated} 更新。「可信用卡折抵」依業者標示，未區分銀行，實際以現場與銀行公告為準。非中國信託或台灣聯通官方網站。`);
   $('filters').addEventListener('submit', (e) => e.preventDefault());
-  $('cards').addEventListener('change', () => { saveCards([...selected('cards')]); render(); });
-  $('types').addEventListener('change', render);
-  $('spend').addEventListener('input', render);
-  $('radius').addEventListener('change', () => search(origin || undefined));
-  $('search').addEventListener('click', () => search());
+  $('height').addEventListener('change', render);
+  $('showAll').addEventListener('change', render);
+  $('search').addEventListener('click', () => { center = map.getCenter(); fromUser = false; render(); });
   $('locate').addEventListener('click', locate);
-  search();
+  render();
 } catch (err) {
   console.error(err);
-  setStatus('優惠資料載入失敗，請重新整理頁面。', true);
+  setStatus('停車場資料載入失敗，請重新整理頁面。', true);
 }

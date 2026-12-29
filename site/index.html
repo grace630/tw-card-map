@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>刷哪張｜信用卡優惠地圖</title>
+<title>鼎極卡停車地圖</title>
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="vendor/leaflet/leaflet.css">
 <link rel="stylesheet" href="style.css">
@@ -11,26 +11,35 @@
 <body>
 <aside>
   <header>
-    <h1>刷哪張</h1>
-    <p>看附近的店，該用哪張信用卡</p>
+    <h1>鼎極卡停車地圖</h1>
+    <p>每日 1 次，最多免費停 2 小時，每月 10 次</p>
   </header>
-  <p id="sample" class="sample" hidden>目前卡片與優惠都是<b>虛構範例</b>，請勿作為消費依據。店家位置來自 OpenStreetMap。</p>
+  <p id="terms" class="notice" hidden></p>
+  <details>
+    <summary>使用條件</summary>
+    <p>前期帳單達到任一門檻，當月才能使用：</p>
+    <ul id="thresholds"></ul>
+    <p>出場時用<b>實體卡</b>在繳費機過卡，Apple Pay、Google Pay 不適用。正附卡與名下所有中信卡合併計算次數。稅款、學費、電信費等不計入門檻。</p>
+    <p><a id="eligibility" target="_blank" rel="noopener">使用說明</a>　<a id="source" target="_blank" rel="noopener">官方條款</a></p>
+  </details>
+  <details>
+    <summary>其他合作停車場</summary>
+    <p>這些業者也適用，但場站尚未放進地圖：</p>
+    <ul id="operators"></ul>
+  </details>
   <form id="filters">
-    <fieldset><legend>我的卡</legend><div id="cards" class="chips"></div></fieldset>
-    <fieldset><legend>優惠類型</legend><div id="types" class="chips"></div></fieldset>
-    <div class="row">
-      <label>預計消費 (NT$)<input id="spend" type="number" min="0" step="100" value="500" inputmode="numeric"></label>
-      <label>範圍<select id="radius"><option value="500">500 公尺</option><option value="1000" selected>1 公里</option><option value="2000">2 公里</option></select></label>
-    </div>
+    <label>車高<select id="height"><option value="0">不限</option><option value="1.55">1.55 公尺</option><option value="1.7">1.7 公尺</option><option value="1.8">1.8 公尺</option><option value="2">2 公尺</option></select></label>
+    <label class="check"><input id="showAll" type="checkbox">也顯示不適用的場站</label>
   </form>
-  <p id="status" role="status"></p>
+  <p id="status" role="status">載入中…</p>
   <ol id="list"></ol>
+  <footer id="footer"></footer>
 </aside>
 <main>
-  <div id="map" aria-label="店家地圖"></div>
+  <div id="map" aria-label="停車場地圖"></div>
   <div class="map-actions">
     <button id="locate" type="button">我的位置</button>
-    <button id="search" type="button">搜尋此區域</button>
+    <button id="search" type="button">以此處排序</button>
   </div>
 </main>
 <script src="vendor/leaflet/leaflet.js"></script>

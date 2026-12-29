@@ -1,34 +1,24 @@
 # tw-card-map
 
-在地圖上看附近的店，該用哪張信用卡。純靜態網頁，不需要 API key。
-
-> 目前卡片與優惠都是虛構範例，請勿作為消費依據。
+中國信託鼎極卡市區停車優惠的停車場地圖。純靜態網頁，不需要 API key。非官方網站。
 
 ## 使用
 
 - 本機執行：`npm start`，開啟 http://localhost:8000
-- 測試：`npm test`（也會檢查優惠資料格式）
-- 部署：Settings → Pages → Source 選 **GitHub Actions**，之後推送到 `main` 會自動發布
+- 測試：`npm test`
+- 部署：推送到 `main` 後由 GitHub Actions 發布到 GitHub Pages
 
-## 更新優惠
+## 資料
 
-只需要改 `site/data/offers.json`。
+| 檔案 | 內容 | 更新方式 |
+|---|---|---|
+| `site/data/benefit.json` | 優惠條件、期限、合作業者 | 依中信官方條款手動更新 |
+| `site/data/lots.json` | 台灣聯通汽車臨停場站 | `node scripts/update-lots.mjs`（需要 Playwright） |
 
-| 欄位 | 說明 |
-|---|---|
-| `type` | `rebate` 刷卡回饋、`discount` 店家折扣、`redeem` 點數折抵 |
-| `percent` | 回饋、折扣或可折抵的百分比（打 9 折填 10） |
-| `cap` | 金額上限（元），沒有填 `null` |
-| `minSpend` | 最低消費（元） |
-| `start` / `end` | `YYYY-MM-DD`，含當天，不限填 `null` |
-| `registration` | 是否需登錄 |
-| `source` | 優惠來源網址 |
-
-換成真實優惠後，把 `isSample` 改成 `false`，測試會要求每筆都有來源。
+場站狀態：`ok` 業者標示可信用卡折抵、`limited` 站名註明限制、`unknown` 未標示、`none` 註明無配合信用卡優惠。
 
 ## 限制
 
-- 店家位置由瀏覽器直接向 OpenStreetMap 的 Overpass 公用服務查詢，可能有缺漏或暫時無法使用。
-- 以品牌判斷優惠，無法得知個別分店（百貨專櫃、加盟店）是否適用。
-- 金額是單筆估算，不計算每月累計上限或多項優惠疊加。
-- 持卡選擇只存在瀏覽器，不需要也不應輸入卡號。
+- 目前只收錄台灣聯通。嘟嘟房、24TPS 永固便利、車麻吉的場站尚未收錄。
+- 「信用卡折抵」是業者的整體標示，沒有區分銀行。
+- 優惠條件為 2026 年版本，2027 年條件確認後需更新 `benefit.json`。
