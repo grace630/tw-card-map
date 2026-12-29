@@ -229,6 +229,12 @@ try {
   $('search').addEventListener('click', () => map && setOrigin(map.getCenter(), '地圖中心'));
   $('placeForm').addEventListener('submit', (e) => { e.preventDefault(); findPlace($('place').value); });
   $('locate').addEventListener('click', locate);
+  $('fold').addEventListener('click', () => {
+    const folded = document.body.classList.toggle('folded');
+    $('fold').textContent = folded ? '展開' : '收合';
+    $('fold').setAttribute('aria-expanded', String(!folded));
+    window.scrollTo(0, 0);
+  });
   render();
   try {
     map = await createMap($('map'), center, { popupFor: popup, onPopup: markActive });
