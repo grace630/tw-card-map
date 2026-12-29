@@ -90,8 +90,12 @@ export async function createMap(container, center, { popupFor, onPopup }) {
     onPopup(lot.id);
     opened.on('close', () => { if (popup === opened) { popup = null; onPopup(null); } });
   }
-  function focus(lot) {
+  // 使用者開始操作後收合版權文字，仍可點 i 查看
+  function collapseCredit() {
     container.querySelector('.maplibregl-ctrl-attrib')?.classList.remove('maplibregl-compact-show');
+  }
+  function focus(lot) {
+    collapseCredit();
     openPopup(lot);
     map.easeTo({ center: lot, zoom: Math.max(map.getZoom(), 15.5), offset: [0, map.getContainer().clientHeight * (innerWidth <= 760 ? 0.33 : 0.14)], duration: calm ? 0 : 500 });
   }
@@ -122,9 +126,11 @@ export async function createMap(container, center, { popupFor, onPopup }) {
       marker.setLngLat(place).addTo(map);
     },
     fit(points) {
+      collapseCredit();
+      const narrow = innerWidth <= 760;
       const bounds = new maplibregl.LngLatBounds();
       points.forEach((p) => bounds.extend(p));
-      map.fitBounds(bounds, { padding: { top: 90, bottom: 50, left: 45, right: 45 }, maxZoom: 15.5, duration: calm ? 0 : 700 });
+      map.fitBounds(bounds, { padding: { top: narrow ? 175 : 110, bottom: narrow ? 60 : 50, left: 50, right: 50 }, maxZoom: 15.5, duration: calm ? 0 : 700 });
     },
   };
 }
