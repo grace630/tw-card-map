@@ -1,12 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { STATUS, taiwanToday, termsState, activeOperators, nearestLots, formatDistance, parseAddress, placeQueries, pickPlaces, parseCoordinates, directionsUrl, circlePolygon, distanceM } from '../site/logic.js';
+import { STATUS, taiwanToday, termsState, activeOperators, mergeLots, nearestLots, formatDistance, parseAddress, placeQueries, pickPlaces, parseCoordinates, directionsUrl, circlePolygon, distanceM } from '../site/logic.js';
 import { toLot } from '../scripts/lots.mjs';
+import { decodeHtml, decodeMht, parseStations, toDodoLots } from '../scripts/dodo.mjs';
 import { parseList, toMochiLots } from '../scripts/mochi.mjs';
 
 const json = (f) => JSON.parse(readFileSync(new URL(`../site/data/${f}`, import.meta.url)));
-const lots = [...json('lots.json').lots, ...json('mochi.json').lots];
+const lots = [...json('lots.json').lots, ...json('dodo.json').lots, ...json('mochi.json').lots];
 const benefit = json('benefit.json');
 
 test('場站資料完整', () => {
@@ -117,4 +118,24 @@ test('車麻吉：兩份標示一致才算可折抵', () => {
   assert.deepEqual(out.map((l) => [l.name, l.status]), [['甲', 'ok'], ['乙', 'none'], ['別名', 'unknown']]);
   assert.equal(out[1].address, '台北市信義區市府路2號');
   assert.deepEqual([unmatched.length, invalid], [0, ['壞座標']]);
+});
+
+test('嘟嘟房：解析官網表格並與車麻吉合併', () => {
+  const row = (...c) => `<tr>${c.map((x) => `<td>${x}</td>`).join('')}</tr>`;
+  const html = `<table>${row('站名', '地址', '電話', '備註', '可用銀行')}${row('甲站', '台北市信義區市府路1段1號B1', '', '', '台新,<br>中國信託')}${row('乙站', '台北市信義區市府路2號', '', '', '無')}${row('丙站', '台北市中正區南昌路二段2巷空地', '', '', '中國信託')}${row('丁(機車)站', '台北市信義區市府路3號', '', '', '中國信託')}${row('戊站', '台北市信義區市府路5號旁', '', '', '中國信託')}</table>`;
+  const mht = `MIME-Version: 1.0\r\nContent-Type: multipart/related; boundary="x"\r\n\r\n--x\r\nContent-Type: text/html\r\nContent-Transfer-Encoding: quoted-printable\r\n\r\n<meta charset=3D"big5">=A4=A4=\r\n=B0=EA\r\n--x--\r\n`;
+  assert.match(decodeMht(mht), /中國/);
+  assert.match(decodeHtml(Buffer.from('<meta charset="utf-8">中國')), /中國/);
+  const mochi = [
+    { id: 'm-1', name: '市府', address: '臺北市信義區市府路一段1號', lat: 25.03, lng: 121.56, status: 'ok' },
+    { id: 'm-2', name: 'ViVi PARK 市府', address: '台北市信義區市府路5號', lat: 25.04, lng: 121.56, status: 'ok' },
+    { id: 'm-3', name: '無門牌', address: '台南市東區某路口', lat: 23, lng: 120.2, status: 'ok' },
+  ];
+  const { lots: out, missing } = toDodoLots(parseStations(html), {}, mochi);
+  assert.deepEqual(out.map((l) => [l.name, l.lat, l.twin]), [['嘟嘟房 甲站', 25.03, 'm-1'], ['嘟嘟房 戊站', 25.04, undefined]]);
+  assert.deepEqual(missing.map((s) => s.name), ['丙站']);
+  const merged = mergeLots([], out, mochi);
+  assert.deepEqual(merged.map((l) => l.id), ['d-甲站', 'd-戊站', 'm-2', 'm-3']);
+  assert.equal(nearestLots(merged, { lat: 25, lng: 121.5 }, { operators: new Set(['mochi']) }).length, 3);
+  assert.match(directionsUrl({ name: '嘟嘟房 丙站', address: '南昌路二段', lat: 1, lng: 2, approx: true }), /destination=%E5/);
 });

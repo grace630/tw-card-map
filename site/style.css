@@ -23,12 +23,13 @@ header p { margin:2px 0 14px; color:var(--muted); }
 #filters { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:8px; font-size:14px; }
 #filters label { display:flex; align-items:center; gap:6px; min-height:38px; padding:0 14px; border:1px solid #cbd4d6; border-radius:19px; }
 #filters label:has(input:checked) { background:var(--soft); border-color:var(--accent); }
-#operatorFilter { display:flex; gap:8px; }
+#operatorFilter { display:flex; flex-wrap:wrap; gap:8px; }
 #operatorFilter label:has(input:checked) { background:var(--op); border-color:var(--op); color:#fff; }
 #operatorFilter input { position:absolute; opacity:0; }
 #filters label { position:relative; }
 #filters label:has(input:focus-visible) { outline:3px solid #f0a202; outline-offset:2px; }
 .operator { display:inline-block; padding:0 8px; border-radius:9px; color:var(--op); background:color-mix(in srgb, var(--op) 12%, #fff); font-size:12px; font-weight:600; line-height:1.7; }
+.operator + .operator { margin-left:4px; }
 .how { margin-top:4px !important; }
 #filters select { height:36px; border:0; background:none; font-size:16px; }
 #filters input { width:16px; height:16px; accent-color:var(--accent); }

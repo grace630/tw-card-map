@@ -1,6 +1,7 @@
 // 純計算邏輯，不碰 DOM，方便測試。
 export const OPERATORS = {
   taiwan: { name: '台灣聯通', color: '#00697a', how: '出場時用實體卡在繳費機過卡' },
+  dodo: { name: '嘟嘟房', color: '#b0286a', how: '出場時用實體卡在繳費機過卡' },
   mochi: { name: '車麻吉', color: '#6d3fb0', how: '先在車麻吉 App 綁車牌和中信卡，開啟自動折抵；離場直接開到閘門，不要先操作繳費機' },
 };
 
@@ -33,7 +34,7 @@ export const formatDistance = (m) => (m < 1000 ? `${Math.round(m / 10) * 10} 公
 
 export function nearestLots(lots, center, { showAll, minHeight = 0, operators }) {
   return lots
-    .filter((l) => (!operators || operators.has(l.op)) && (showAll || l.status === 'ok' || l.status === 'limited') && !(l.height && l.height < minHeight))
+    .filter((l) => (!operators || operators.has(l.op) || (l.mochi && operators.has('mochi'))) && (showAll || l.status === 'ok' || l.status === 'limited') && !(l.height && l.height < minHeight))
     .map((l) => ({ ...l, distance: distanceM(center, l) }))
     .sort((a, b) => a.distance - b.distance);
 }
@@ -111,7 +112,18 @@ export function pickPlaces(results, query) {
   return places.sort((x, y) => score(y) - score(x));
 }
 
-export const directionsUrl = (lot) => `https://www.google.com/maps/dir/?api=1&destination=${lot.lat},${lot.lng}&travelmode=driving`;
+// 只知道大概位置時，把名稱和地址交給 Google 地圖找
+export const directionsUrl = (lot) => `https://www.google.com/maps/dir/?api=1&destination=${lot.approx ? encodeURIComponent(`${lot.name}停車場 ${lot.address}`) : `${lot.lat},${lot.lng}`}&travelmode=driving`;
+
+// 嘟嘟房和車麻吉是同一個停車場時，只留嘟嘟房那筆
+export function mergeLots(taiwan, dodo, mochi) {
+  const twins = new Set(dodo.map((l) => l.twin).filter(Boolean));
+  return [
+    ...taiwan.map((l) => ({ ...l, op: 'taiwan' })),
+    ...dodo.map((l) => ({ ...l, op: 'dodo' })),
+    ...mochi.filter((l) => !twins.has(l.id)).map((l) => ({ ...l, op: 'mochi' })),
+  ];
+}
 
 export function circlePolygon(center, radius, steps = 72) {
   const dLat = radius / 111195;

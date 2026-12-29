@@ -25,6 +25,9 @@ export function parseList(markdown) {
   return rows;
 }
 
+// 說明頁寫「嘟嘟房石潭站停車場」，嘟嘟房官網寫「石潭站」
+export const dodoKey = (s) => nfkc(s).replace(/\(.*?\)|嘟嘟房|(?<!地下)停車場|[\s-]/g, '').replace(/地下停車場$|[站段]$/, '');
+
 export function toMochiLots(parkinglots, collections, list) {
   const tag = collections.find((c) => c.id_description === CTBC)?.id;
   if (!tag) throw new Error('找不到中國信託標籤');
@@ -32,13 +35,17 @@ export function toMochiLots(parkinglots, collections, list) {
   const byName = group((p) => nameKey(p.name));
   const byAddress = group((p) => addressKey(p.detail.address));
   const listed = new Map();
+  const dodoNames = new Map();
   const unmatched = [];
   for (const row of list) {
     const near = (p) => row.area.includes(p.detail.city.slice(0, 2));
     let found = (byName.get(nameKey(row.name)) ?? []).filter(near);
     if (!found.length) found = (byAddress.get(addressKey(row.address)) ?? []).filter(near);
     if (!found.length) unmatched.push(row);
-    for (const p of found) listed.set(p.id, [...(listed.get(p.id) ?? []), row.ctbc]);
+    for (const p of found) {
+      listed.set(p.id, [...(listed.get(p.id) ?? []), row.ctbc]);
+      if (row.name.startsWith('嘟嘟房')) dodoNames.set(p.id, dodoKey(row.name));
+    }
   }
   const lots = [];
   const invalid = [];
@@ -63,6 +70,7 @@ export function toMochiLots(parkinglots, collections, list) {
     const { price, charge_mode: mode } = p.current_price ?? {};
     const unit = { per_hour: '小時', per_use: '次' }[mode];
     if (Number(price) > 0 && unit) lot.rate = `參考費率 ${Number(price)} 元/${unit}`;
+    if (dodoNames.has(p.id)) lot.dodo = dodoNames.get(p.id);
     lots.push(lot);
   }
   return { lots, unmatched, invalid };
