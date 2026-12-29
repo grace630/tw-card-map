@@ -5,6 +5,7 @@ import { STATUS, taiwanToday, termsState, activeOperators, mergeLots, nearestLot
 import { toLot } from '../scripts/lots.mjs';
 import { decodeHtml, decodeMht, parseStations, toDodoLots } from '../scripts/dodo.mjs';
 import { parseTps, toTpsLots } from '../scripts/tps.mjs';
+import { readHistory, writeHistory, addEntry, removeEntry } from '../site/history.js';
 import { parseList, toMochiLots } from '../scripts/mochi.mjs';
 
 const json = (f) => JSON.parse(readFileSync(new URL(`../site/data/${f}`, import.meta.url)));
@@ -146,4 +147,25 @@ test('24TPS：去掉郵遞區號，沒有座標就不收錄', () => {
   assert.deepEqual(rows.map((r) => r.address), ['台北市南港區忠孝東路7段528號', '新北市三重區中正北路29號地下1層']);
   const { lots: out, missing } = toTpsLots(rows, { [rows[0].address]: { lat: 25.05, lng: 121.6, approx: true } });
   assert.deepEqual([out[0].name, out[0].approx, missing.length], ['24TPS 忠孝三', true, 1]);
+});
+
+test('搜尋紀錄：去重、上限、壞資料與無法儲存', () => {
+  const entry = (text, at) => ({ text, name: text, lat: 25, lng: 121, at });
+  let list = [];
+  for (let i = 0; i < 25; i++) list = addEntry(list, entry(`地點${i}`, i));
+  assert.equal(list.length, 20);
+  list = addEntry(list, entry('地點10', 99));
+  assert.deepEqual([list.length, list[0].text, list.filter((e) => e.text === '地點10').length], [20, '地點10', 1]);
+  assert.equal(removeEntry(list, '地點10').length, 19);
+  const data = {};
+  const store = () => ({ getItem: (k) => data[k] ?? null, setItem: (k, v) => { data[k] = v; }, removeItem: (k) => { delete data[k]; } });
+  writeHistory(store, list);
+  assert.deepEqual(readHistory(store), list);
+  writeHistory(store, []);
+  assert.deepEqual(data, {});
+  data.searchHistory = '[{"text":1},null]';
+  assert.deepEqual(readHistory(store), []);
+  const blocked = () => { throw new Error('SecurityError'); };
+  assert.deepEqual(readHistory(blocked), []);
+  writeHistory(blocked, list);
 });

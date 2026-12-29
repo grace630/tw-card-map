@@ -1,3 +1,4 @@
+import { readHistory, writeHistory, addEntry, removeEntry } from './history.js';
 import { OPERATORS, STATUS, mergeLots, taiwanToday, termsState, activeOperators, nearestLots, formatDistance, placeQueries, pickPlaces, parseCoordinates, directionsUrl } from './logic.js';
 import { createMap } from './map.js';
 
@@ -135,7 +136,46 @@ const CAVEATS = {
   branch: '找不到完全相同的店名，請確認是不是這家',
 };
 
-function choosePlace(places, chosen, kind) {
+const storage = () => localStorage;
+let history = readHistory(storage);
+
+function saveHistory(list) {
+  history = list;
+  writeHistory(storage, list);
+  renderHistory();
+}
+
+function remember(text, place, note = '') {
+  saveHistory(addEntry(history, { text: text.trim(), name: place.name, lat: place.lat, lng: place.lng, caveat: note, at: Date.now() }));
+}
+
+function renderHistory() {
+  const box = $('history');
+  box.hidden = !history.length;
+  const time = new Intl.DateTimeFormat('zh-TW', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+  box.querySelector('ul').replaceChildren(...history.map((e) => {
+    const li = el('li');
+    const again = el('button', 'again');
+    again.type = 'button';
+    again.append(el('span', 'name', e.text), el('span', 'sub', time.format(e.at)));
+    again.addEventListener('click', () => {
+      $('place').value = e.text;
+      box.open = false;
+      setOrigin(e, `「${e.name}」`, { name: e.name, caveat: e.caveat });
+      fitNearby();
+      saveHistory(addEntry(history, { ...e, at: Date.now() }));
+    });
+    const remove = el('button', 'remove', '×');
+    remove.type = 'button';
+    remove.setAttribute('aria-label', `刪除紀錄：${e.text}`);
+    remove.addEventListener('click', () => saveHistory(removeEntry(history, e.text)));
+    li.append(again, remove);
+    return li;
+  }));
+}
+
+function choosePlace(places, chosen, kind, text) {
+  remember(text, chosen, chosen.precise ? '' : CAVEATS[kind]);
   setOrigin(chosen, `「${chosen.name}」`, { name: chosen.name, caveat: chosen.precise ? '' : CAVEATS[kind], keepChoices: true });
   fitNearby();
   const others = places.filter((p) => p !== chosen);
@@ -144,7 +184,7 @@ function choosePlace(places, chosen, kind) {
     const li = el('li');
     const button = el('button', '', p.detail);
     button.type = 'button';
-    button.addEventListener('click', () => choosePlace(places, p, kind));
+    button.addEventListener('click', () => choosePlace(places, p, kind, text));
     li.append(button);
     return li;
   }));
@@ -164,6 +204,7 @@ async function findPlace(text) {
   const point = parseCoordinates(text);
   if (point) {
     setOrigin(point, '這個位置', { name: '指定位置' });
+    remember(text, { ...point, name: '指定位置' });
     return fitNearby();
   }
   if (/^\s*https?:/.test(text)) return setStatus('這個網址讀不到位置。請在 Google 地圖長按地點，複製座標後貼到這裡。', true);
@@ -176,7 +217,7 @@ async function findPlace(text) {
     for (const [i, query] of queries.entries()) {
       if (i) await pause(1100); // Nominatim 規定每秒最多 1 次
       const places = await geocode(query);
-      if (places.length) return choosePlace(places, places[0], query.kind);
+      if (places.length) return choosePlace(places, places[0], query.kind, text);
     }
     setStatus('找不到這個地點。可以改用地址或附近地標，或在 Google 地圖長按地點，複製座標貼到這裡。', true);
   } catch (err) {
@@ -227,13 +268,15 @@ try {
   }
   $('operatorFilter').addEventListener('change', render);
   showBenefit(benefit, taiwanToday());
-  $('footer').append('場站資料：', link('台灣聯通', taiwan.source), `（${taiwan.updated}，標示未區分銀行）、`, link('嘟嘟房', dodo.source), `（${dodo.updated}，可用銀行含中信）、`, link('24TPS', tps.source), `（${tps.updated}，標示未區分銀行）、`, link('車麻吉', mochi.source), `（${mochi.updated}，標示適用中信）。實際以現場、App 與銀行公告為準。搜尋的文字會送到 OpenStreetMap 查詢。非中國信託或停車場業者的官方網站。`);
+  $('footer').append('場站資料：', link('台灣聯通', taiwan.source), `（${taiwan.updated}，標示未區分銀行）、`, link('嘟嘟房', dodo.source), `（${dodo.updated}，可用銀行含中信）、`, link('24TPS', tps.source), `（${tps.updated}，標示未區分銀行）、`, link('車麻吉', mochi.source), `（${mochi.updated}，標示適用中信）。實際以現場、App 與銀行公告為準。搜尋的文字會送到 OpenStreetMap 查詢；搜尋紀錄只存在你的瀏覽器。非中國信託或停車場業者的官方網站。`);
   $('filters').addEventListener('submit', (e) => e.preventDefault());
   $('height').addEventListener('change', render);
   $('showAll').addEventListener('change', render);
   $('search').addEventListener('click', () => map && setOrigin(map.getCenter(), '地圖中心'));
   $('placeForm').addEventListener('submit', (e) => { e.preventDefault(); findPlace($('place').value); });
   $('locate').addEventListener('click', locate);
+  $('clearHistory').addEventListener('click', () => saveHistory([]));
+  renderHistory();
   render();
   try {
     map = await createMap($('map'), center, { popupFor: popup, onPopup: markActive });

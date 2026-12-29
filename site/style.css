@@ -20,6 +20,15 @@ header p { margin:2px 0 14px; color:var(--muted); }
 #choices p { margin:0; color:var(--muted); }
 #choices ul { margin:0; padding:0; list-style:none; }
 #choices button { width:100%; padding:7px 0; border:0; background:none; color:var(--accent); text-align:left; }
+#history { margin-bottom:10px; padding:0; border:0; font-size:14px; }
+#history summary { padding:4px 0; }
+#history ul { margin:0; padding:0; list-style:none; max-height:230px; overflow-y:auto; }
+#history li { display:flex; border-bottom:1px solid var(--line); }
+#history .again { flex:1; min-width:0; padding:8px 0; border:0; background:none; color:inherit; text-align:left; }
+#history .again .name { display:block; font-size:14px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+#history .remove { width:40px; border:0; background:none; color:var(--muted); font-size:18px; }
+#history p { margin:6px 0 0; color:var(--muted); font-size:12px; }
+#clearHistory { padding:6px; border:0; background:none; color:var(--accent); font-size:13px; }
 #filters { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:8px; font-size:14px; }
 #filters label { display:flex; align-items:center; gap:6px; min-height:38px; padding:0 14px; border:1px solid #cbd4d6; border-radius:19px; }
 #filters label:has(input:checked) { background:var(--soft); border-color:var(--accent); }

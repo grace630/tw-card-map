@@ -22,6 +22,11 @@
   </form>
   <p id="status" role="status">載入中…</p>
   <div id="choices" hidden><p>不是這裡？選其他結果</p><ul></ul></div>
+  <details id="history" hidden>
+    <summary>搜尋紀錄</summary>
+    <ul></ul>
+    <p>只存在這台裝置的瀏覽器。<button id="clearHistory" type="button">全部清除</button></p>
+  </details>
   <form id="filters">
     <div id="operatorFilter" role="group" aria-label="停車場業者"></div>
     <label><span>車高</span><select id="height"><option value="0">不限</option><option value="1.55">1.55 公尺</option><option value="1.7">1.7 公尺</option><option value="1.8">1.8 公尺</option><option value="2">2 公尺</option></select></label>
