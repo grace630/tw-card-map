@@ -95,7 +95,7 @@ function render() {
     const color = !best.eligible ? '#7a898e' : best.type === 'redeem' ? '#b25b00' : '#00697a';
     const li = el('li');
     const pin = L.circleMarker([store.lat, store.lng], { radius: 9, color: '#fff', weight: 2, fillColor: color, fillOpacity: 1 })
-      .bindPopup(() => popup(store), { maxWidth: 260 })
+      .bindPopup(() => popup(store), { maxWidth: 260, maxHeight: 240, autoPanPaddingTopLeft: [10, 64] })
       .on('popupopen', () => li.classList.add('active'))
       .on('popupclose', () => li.classList.remove('active'))
       .addTo(pins);
@@ -105,7 +105,7 @@ function render() {
       el('span', 'name', store.name), el('span', 'amount', amountText(best)),
       el('span', 'sub', `${cardName(best.card)}・${TYPES[best.type]}`), el('span', 'sub', `${Math.round(store.distance)} 公尺`),
     );
-    button.addEventListener('click', () => { map.setView(pin.getLatLng(), Math.max(map.getZoom(), 16)); pin.openPopup(); });
+    button.addEventListener('click', () => { map.setView(pin.getLatLng(), Math.max(map.getZoom(), 16), { animate: false }); pin.openPopup(); });
     li.append(button);
     $('list').append(li);
   });
