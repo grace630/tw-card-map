@@ -52,6 +52,15 @@ export async function createMap(container, center, { popupFor, onPopup }) {
     attributionControl: { compact: true },
     locale: { 'NavigationControl.ZoomIn': '放大', 'NavigationControl.ZoomOut': '縮小', 'Popup.Close': '關閉' },
   });
+  // 版權文字預設收起，點 i 才展開；圖資授權要求保留這個入口
+  const credit = container.querySelector('.maplibregl-ctrl-attrib');
+  let creditOpened = false;
+  credit.addEventListener('click', () => { creditOpened = true; }, { capture: true });
+  new MutationObserver(() => {
+    if (!creditOpened && credit.classList.contains('maplibregl-compact-show')) credit.classList.remove('maplibregl-compact-show');
+    if (!creditOpened) credit.removeAttribute('open');
+  }).observe(credit, { attributes: true, attributeFilter: ['class'] });
+  credit.classList.remove('maplibregl-compact-show');
   map.touchZoomRotate.disableRotation();
   map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'bottom-right');
   await new Promise((resolve, reject) => {
@@ -91,14 +100,9 @@ export async function createMap(container, center, { popupFor, onPopup }) {
     onPopup(lot.id);
     opened.on('close', () => { if (popup === opened) { popup = null; onPopup(null); } });
   }
-  // 使用者開始操作後收合版權文字，仍可點 i 查看
-  function collapseCredit() {
-    container.querySelector('.maplibregl-ctrl-attrib')?.classList.remove('maplibregl-compact-show');
-  }
   function focus(lot) {
-    collapseCredit();
     openPopup(lot);
-    map.easeTo({ center: lot, zoom: Math.max(map.getZoom(), 15.5), offset: [0, map.getContainer().clientHeight * (innerWidth <= 760 ? 0.42 : 0.14)], duration: calm ? 0 : 500 });
+    map.easeTo({ center: lot, zoom: Math.max(map.getZoom(), 15.5), offset: [0, innerWidth <= 760 ? Math.min(map.getContainer().clientHeight * 0.42, 200) : map.getContainer().clientHeight * 0.14], duration: calm ? 0 : 500 });
   }
 
   map.on('click', 'pins', (e) => focus(lots.get(e.features[0].properties.id)));
@@ -127,8 +131,7 @@ export async function createMap(container, center, { popupFor, onPopup }) {
       marker.setLngLat(place).addTo(map);
     },
     fit(points) {
-      collapseCredit();
-      const narrow = innerWidth <= 760;
+        const narrow = innerWidth <= 760;
       const bounds = new maplibregl.LngLatBounds();
       points.forEach((p) => bounds.extend(p));
       map.fitBounds(bounds, { padding: { top: narrow ? 175 : 110, bottom: narrow ? 60 : 50, left: 50, right: 50 }, maxZoom: 15.5, duration: calm ? 0 : 700 });

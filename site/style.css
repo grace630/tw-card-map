@@ -81,7 +81,15 @@ main { position:relative; min-width:0; background:#eef1ef; }
 .popup .go { margin-top:10px; background:var(--accent); color:#fff; }
 .place-dot { width:20px; height:20px; border:4px solid #fff; border-radius:50%; background:#1a73e8; box-shadow:0 1px 6px #0007; }
 .place-dot span { position:absolute; bottom:22px; left:50%; transform:translateX(-50%); max-width:180px; padding:3px 10px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; border-radius:12px; background:#1a73e8; color:#fff; font-size:13px; font-weight:600; }
+#fold { display:none; }
 @media (max-width:760px) {
+  #fold { display:block; float:right; min-height:38px; margin:-2px -4px 0 8px; padding:0 14px; border:1px solid var(--line); border-radius:19px; background:#fff; color:var(--accent); font-size:14px; }
+  #fold::after { content:' ▾'; }
+  .folded #fold::after { content:' ▴'; }
+  .folded main { height:calc(100dvh - 112px); }
+  .folded aside { padding-bottom:14px; }
+  .folded aside > :not(header, #placeForm, #status) { display:none; }
+  .folded #status { margin-bottom:0; }
   body { display:flex; flex-direction:column; height:auto; min-height:100dvh; }
   main { order:-1; height:56dvh; position:sticky; top:0; }
   aside { position:relative; overflow:visible; margin-top:-18px; padding-top:18px; border-radius:18px 18px 0 0; background:#fff; z-index:3; }
