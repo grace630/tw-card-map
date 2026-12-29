@@ -80,7 +80,11 @@ main { position:relative; min-width:0; background:#eef1ef; }
   #placeForm { position:fixed; top:12px; left:12px; right:12px; z-index:4; }
   .map-actions { top:72px; }
   .popup-open .map-actions { display:none; }
-  .popup .rate { max-height:54px; }
+  .popup .rate { max-height:40px; }
+  .popup { font-size:13px; }
+  .popup .how { font-size:12px; line-height:1.4; }
+  .popup div { margin-top:6px; padding-top:6px; }
+  .maplibregl-popup-content { padding:12px 16px; }
   .map-actions button { min-height:38px; padding:0 14px; }
   .maplibregl-ctrl-bottom-right { bottom:20px; }
   .maplibregl-ctrl-group { display:none; }

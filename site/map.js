@@ -98,7 +98,7 @@ export async function createMap(container, center, { popupFor, onPopup }) {
   function focus(lot) {
     collapseCredit();
     openPopup(lot);
-    map.easeTo({ center: lot, zoom: Math.max(map.getZoom(), 15.5), offset: [0, map.getContainer().clientHeight * (innerWidth <= 760 ? 0.33 : 0.14)], duration: calm ? 0 : 500 });
+    map.easeTo({ center: lot, zoom: Math.max(map.getZoom(), 15.5), offset: [0, map.getContainer().clientHeight * (innerWidth <= 760 ? 0.42 : 0.14)], duration: calm ? 0 : 500 });
   }
 
   map.on('click', 'pins', (e) => focus(lots.get(e.features[0].properties.id)));
