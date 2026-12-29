@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { STATUS, taiwanToday, termsState, activeOperators, nearestLots, formatDistance } from '../site/logic.js';
+import { STATUS, taiwanToday, termsState, activeOperators, nearestLots, formatDistance, addressQueries, parsePlaces, directionsUrl } from '../site/logic.js';
 import { toLot } from '../scripts/lots.mjs';
 
 const json = (f) => JSON.parse(readFileSync(new URL(`../site/data/${f}`, import.meta.url)));
@@ -51,4 +51,22 @@ test('依距離排序，預設隱藏不適用，並可依車高篩選', () => {
   assert.deepEqual(ids({ showAll: false, minHeight: 1.8 }), [3]);
   assert.equal(formatDistance(444), '440 公尺');
   assert.equal(formatDistance(1530), '1.5 公里');
+});
+
+test('地址逐步簡化，並標示約略位置', () => {
+  assert.deepEqual(addressQueries('臺北市信義區市府路４５號１樓'), [
+    { q: '台北市信義區市府路45號1樓', approximate: false },
+    { q: '台北市信義區市府路45號', approximate: false },
+    { q: '台北市信義區市府路', approximate: true },
+  ]);
+  assert.deepEqual(addressQueries('台中市西區五權三街10巷5之2號').map((x) => x.q), ['台中市西區五權三街10巷5之2號', '台中市西區五權三街10巷', '台中市西區五權三街']);
+  assert.deepEqual(addressQueries('鼎泰豐 信義店'), [{ q: '鼎泰豐 信義店', approximate: false }]);
+  assert.deepEqual(addressQueries(' '), []);
+});
+
+test('搜尋結果去除重複，導航連結正確', () => {
+  const r = { name: '台北101', display_name: '台北101, 7號, 信義路五段', lat: '25.0336', lon: '121.5648' };
+  assert.deepEqual(parsePlaces([r, { ...r }]).map((p) => p.name), ['台北101']);
+  assert.equal(parsePlaces([{ ...r, name: '' }])[0].name, '台北101');
+  assert.equal(directionsUrl({ lat: 25, lng: 121 }), 'https://www.google.com/maps/dir/?api=1&destination=25,121&travelmode=driving');
 });

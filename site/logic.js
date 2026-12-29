@@ -32,3 +32,26 @@ export function nearestLots(lots, center, { showAll, minHeight = 0 }) {
     .map((l) => ({ ...l, distance: distanceM(center, l) }))
     .sort((a, b) => a.distance - b.distance);
 }
+
+// OpenStreetMap 的台灣門牌不完整，找不到時依序去掉樓層、門牌、巷弄再查。
+export function addressQueries(input) {
+  const full = input.normalize('NFKC').replace(/臺/g, '台').replace(/\s+/g, ' ').trim();
+  const noFloor = full.replace(/(號(?:之\d+)?).*$/, '$1');
+  const noNumber = noFloor.replace(/\d+(?:[-之]\d+)?號(?:之\d+)?$/, '');
+  const roadOnly = noNumber.replace(/\d+巷.*$/, '');
+  return [...new Set([full, noFloor, noNumber, roadOnly].map((q) => q.trim()).filter((q) => q.length > 1))]
+    .map((q, i) => ({ q, approximate: i > 0 && q !== noFloor }));
+}
+
+export function parsePlaces(results) {
+  const seen = new Set();
+  return results.map((r) => {
+    const parts = r.display_name.split(',').map((s) => s.trim());
+    return { name: r.name || parts[0], detail: parts.slice(0, 5).join(', '), lat: Number(r.lat), lng: Number(r.lon) };
+  }).filter((p) => {
+    const key = `${p.name}|${p.lat.toFixed(3)}|${p.lng.toFixed(3)}`;
+    return Number.isFinite(p.lat) && Number.isFinite(p.lng) && !seen.has(key) && seen.add(key);
+  });
+}
+
+export const directionsUrl = (lot) => `https://www.google.com/maps/dir/?api=1&destination=${lot.lat},${lot.lng}&travelmode=driving`;

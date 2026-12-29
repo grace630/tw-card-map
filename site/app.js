@@ -1,7 +1,9 @@
-import { STATUS, taiwanToday, termsState, activeOperators, nearestLots, formatDistance } from './logic.js';
+import { STATUS, taiwanToday, termsState, activeOperators, nearestLots, formatDistance, addressQueries, parsePlaces, directionsUrl } from './logic.js';
 
 const L = window.L;
 const MAX_LIST = 40;
+const NEARBY_M = 1000;
+const NOMINATIM = 'https://nominatim.openstreetmap.org/search';
 const $ = (id) => document.getElementById(id);
 
 function el(tag, className, text) {
@@ -26,10 +28,13 @@ L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
   attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> 貢獻者',
 }).addTo(map);
 const pins = L.layerGroup().addTo(map);
+const placePin = L.layerGroup().addTo(map);
 
 let lots = [];
 let center = { lat: 25.0478, lng: 121.517 };
-let fromUser = false;
+let origin = '地圖中心';
+let place = null;
+let approximate = false;
 
 async function getJson(url) {
   const res = await fetch(url);
@@ -43,6 +48,13 @@ function badge(lot) {
   return node;
 }
 
+function goLink(lot, text) {
+  const a = link(text, directionsUrl(lot));
+  a.className = 'go';
+  a.setAttribute('aria-label', `用 Google 地圖導航到${lot.name}`);
+  return a;
+}
+
 function popup(lot) {
   const box = el('div', 'popup');
   box.append(el('h2', '', `台灣聯通 ${lot.name}`), badge(lot));
@@ -53,7 +65,7 @@ function popup(lot) {
   if (limits.length) info.append(el('p', 'sub', limits.join('・')));
   box.append(info);
   if (lot.rate) { const rate = el('div'); rate.append(el('p', 'sub', lot.rate)); box.append(rate); }
-  box.append(link('用 Google 地圖導航', `https://www.google.com/maps/dir/?api=1&destination=${lot.lat},${lot.lng}`));
+  box.append(goLink(lot, '用 Google 地圖導航'));
   return box;
 }
 
@@ -61,7 +73,11 @@ function render() {
   pins.clearLayers();
   $('list').replaceChildren();
   const found = nearestLots(lots, center, { showAll: $('showAll').checked, minHeight: Number($('height').value) });
-  setStatus(`${found.length} 個場站，列出離${fromUser ? '你' : '地圖中心'}最近的 ${Math.min(found.length, MAX_LIST)} 個`);
+  const nearby = found.filter((l) => l.distance <= NEARBY_M).length;
+  const summary = !found.length ? '沒有符合條件的場站'
+    : nearby ? `${origin}附近 1 公里內有 ${nearby} 個場站`
+      : `${origin}附近 1 公里內沒有場站，最近的在 ${formatDistance(found[0].distance)}外`;
+  setStatus(`${summary}（直線距離）${approximate ? '。找不到完整門牌，目前是大概位置' : ''}`);
   found.forEach((lot, i) => {
     const pin = L.circleMarker([lot.lat, lot.lng], { radius: 9, color: '#fff', weight: 2, fillColor: STATUS[lot.status].color, fillOpacity: 1 })
       .bindPopup(() => popup(lot), { minWidth: 220, maxWidth: 260, maxHeight: 240, autoPanPaddingTopLeft: [10, 64] })
@@ -75,19 +91,72 @@ function render() {
     state.style.color = STATUS[lot.status].color;
     button.append(el('span', 'name', lot.name), el('span', 'amount', formatDistance(lot.distance)), el('span', 'sub', lot.address), state);
     button.addEventListener('click', () => { map.setView(pin.getLatLng(), Math.max(map.getZoom(), 16), { animate: false }); pin.openPopup(); });
-    li.append(button);
+    li.append(button, goLink(lot, '導航'));
     $('list').append(li);
   });
+}
+
+function setOrigin(point, label, options = {}) {
+  center = { lat: point.lat, lng: point.lng };
+  origin = label;
+  place = options.place ?? null;
+  approximate = options.approximate ?? false;
+  placePin.clearLayers();
+  if (place) L.marker(center, { title: place.name, alt: place.name }).bindTooltip(place.name).addTo(placePin);
+  if (!options.keepChoices) $('choices').hidden = true;
+  render();
+}
+
+function choosePlace(places, chosen, isApproximate) {
+  setOrigin(chosen, `「${chosen.name}」`, { place: chosen, approximate: isApproximate, keepChoices: true });
+  const found = nearestLots(lots, center, { showAll: $('showAll').checked, minHeight: Number($('height').value) });
+  const near = found.filter((l) => l.distance <= NEARBY_M);
+  const view = near.length ? near : found.slice(0, 1);
+  map.fitBounds(L.latLngBounds([center, ...view]), { padding: [30, 60], maxZoom: 16, animate: false });
+  const others = places.filter((p) => p !== chosen);
+  $('choices').hidden = !others.length;
+  $('choices').querySelector('ul').replaceChildren(...others.map((p) => {
+    const li = el('li');
+    const button = el('button', '', p.detail);
+    button.type = 'button';
+    button.addEventListener('click', () => choosePlace(places, p, isApproximate));
+    li.append(button);
+    return li;
+  }));
+}
+
+async function geocode(q) {
+  const params = new URLSearchParams({ q, format: 'jsonv2', countrycodes: 'tw', limit: '5', 'accept-language': 'zh-TW' });
+  const res = await fetch(`${NOMINATIM}?${params}`, { signal: AbortSignal.timeout(10000) });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  return parsePlaces(await res.json());
+}
+
+async function findPlace(text) {
+  const queries = addressQueries(text);
+  if (!queries.length) return setStatus('請輸入至少兩個字。', true);
+  $('placeButton').disabled = true;
+  $('choices').hidden = true;
+  setStatus('正在搜尋地點…');
+  try {
+    for (const [i, { q, approximate: isApproximate }] of queries.entries()) {
+      if (i) await new Promise((r) => { setTimeout(r, 1100); }); // Nominatim 規定每秒最多 1 次
+      const places = await geocode(q);
+      if (places.length) return choosePlace(places, places[0], isApproximate);
+    }
+    setStatus('找不到這個地點。可以加上縣市，或改用附近路名、地標。', true);
+  } catch (err) {
+    console.error(err);
+    setStatus('地點搜尋暫時無法使用，請稍後再試，或直接移動地圖。', true);
+  } finally { $('placeButton').disabled = false; }
 }
 
 function locate() {
   if (!navigator.geolocation) return setStatus('這個瀏覽器不支援定位，請直接移動地圖。', true);
   setStatus('正在取得位置…');
   navigator.geolocation.getCurrentPosition(({ coords }) => {
-    center = { lat: coords.latitude, lng: coords.longitude };
-    fromUser = true;
+    setOrigin({ lat: coords.latitude, lng: coords.longitude }, '你');
     map.setView(center, 15);
-    render();
   }, () => setStatus('無法取得位置，請允許定位，或移動地圖後按「以此處排序」。', true), { timeout: 10000, maximumAge: 60000 });
 }
 
@@ -115,11 +184,12 @@ try {
   const [benefit, data] = await Promise.all([getJson('data/benefit.json'), getJson('data/lots.json')]);
   lots = data.lots;
   showBenefit(benefit, taiwanToday());
-  $('footer').append('場站資料：', link('台灣聯通官網', data.source), `，${data.updated} 更新。「可信用卡折抵」依業者標示，未區分銀行，實際以現場與銀行公告為準。非中國信託或台灣聯通官方網站。`);
+  $('footer').append('場站資料：', link('台灣聯通官網', data.source), `，${data.updated} 更新。「可信用卡折抵」依業者標示，未區分銀行，實際以現場與銀行公告為準。搜尋的文字會送到 OpenStreetMap 查詢。非中國信託或台灣聯通官方網站。`);
   $('filters').addEventListener('submit', (e) => e.preventDefault());
   $('height').addEventListener('change', render);
   $('showAll').addEventListener('change', render);
-  $('search').addEventListener('click', () => { center = map.getCenter(); fromUser = false; render(); });
+  $('search').addEventListener('click', () => setOrigin(map.getCenter(), '地圖中心'));
+  $('placeForm').addEventListener('submit', (e) => { e.preventDefault(); findPlace($('place').value); });
   $('locate').addEventListener('click', locate);
   render();
 } catch (err) {

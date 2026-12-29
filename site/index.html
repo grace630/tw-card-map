@@ -14,6 +14,12 @@
     <h1>鼎極卡停車地圖</h1>
     <p>每日 1 次，最多免費停 2 小時，每月 10 次</p>
   </header>
+  <form id="placeForm" role="search">
+    <label for="place">要去哪裡</label>
+    <div><input id="place" type="search" placeholder="輸入地址或店名" autocomplete="off" enterkeyhint="search" required><button id="placeButton" type="submit">搜尋</button></div>
+  </form>
+  <p id="status" role="status">載入中…</p>
+  <div id="choices" hidden><p>不是這裡？選其他結果</p><ul></ul></div>
   <p id="terms" class="notice" hidden></p>
   <details>
     <summary>使用條件</summary>
@@ -31,7 +37,6 @@
     <label>車高<select id="height"><option value="0">不限</option><option value="1.55">1.55 公尺</option><option value="1.7">1.7 公尺</option><option value="1.8">1.8 公尺</option><option value="2">2 公尺</option></select></label>
     <label class="check"><input id="showAll" type="checkbox">也顯示不適用的場站</label>
   </form>
-  <p id="status" role="status">載入中…</p>
   <ol id="list"></ol>
   <footer id="footer"></footer>
 </aside>
