@@ -22,12 +22,23 @@ function setStatus(text, isError = false) {
   $('status').classList.toggle('error', isError);
 }
 
-const map = L.map('map').setView([25.0478, 121.517], 15); // 預設台北車站
+const map = L.map('map', { zoomControl: false }).setView([25.0478, 121.517], 15); // 預設台北車站
 L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
   maxZoom: 19,
   attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> 貢獻者',
 }).addTo(map);
-const pins = L.layerGroup().addTo(map);
+L.control.zoom({ position: 'bottomright', zoomInTitle: '放大', zoomOutTitle: '縮小' }).addTo(map);
+L.control.scale({ imperial: false, position: 'bottomleft' }).addTo(map);
+const pins = L.markerClusterGroup({
+  maxClusterRadius: 44,
+  disableClusteringAtZoom: 16,
+  showCoverageOnHover: false,
+  iconCreateFunction: (c) => L.divIcon({ className: 'cluster', html: `<span>${c.getChildCount()}</span>`, iconSize: [42, 42] }),
+}).addTo(map);
+const lotIcons = Object.fromEntries(Object.keys(STATUS).map((status) => [status, L.divIcon({
+  className: `lot-pin ${status}`, html: '<span>P</span>', iconSize: [32, 32], iconAnchor: [16, 38], popupAnchor: [0, -36],
+})]));
+const placeIcon = L.divIcon({ className: 'place-pin', html: '<span></span>', iconSize: [22, 22] });
 const placePin = L.layerGroup().addTo(map);
 
 let lots = [];
@@ -79,7 +90,7 @@ function render() {
       : `${origin}附近 1 公里內沒有場站，最近的在 ${formatDistance(found[0].distance)}外`;
   setStatus(`${summary}（直線距離）${approximate ? '。找不到完整門牌，目前是大概位置' : ''}`);
   found.forEach((lot, i) => {
-    const pin = L.circleMarker([lot.lat, lot.lng], { radius: 9, color: '#fff', weight: 2, fillColor: STATUS[lot.status].color, fillOpacity: 1 })
+    const pin = L.marker([lot.lat, lot.lng], { icon: lotIcons[lot.status], title: lot.name, alt: `${lot.name}，${STATUS[lot.status].label}` })
       .bindPopup(() => popup(lot), { minWidth: 220, maxWidth: 260, maxHeight: 240, autoPanPaddingTopLeft: [10, 64] })
       .addTo(pins);
     if (i >= MAX_LIST) return;
@@ -90,7 +101,7 @@ function render() {
     const state = el('span', 'sub', lot.status === 'ok' ? '' : STATUS[lot.status].label);
     state.style.color = STATUS[lot.status].color;
     button.append(el('span', 'name', lot.name), el('span', 'amount', formatDistance(lot.distance)), el('span', 'sub', lot.address), state);
-    button.addEventListener('click', () => { map.setView(pin.getLatLng(), Math.max(map.getZoom(), 16), { animate: false }); pin.openPopup(); });
+    button.addEventListener('click', () => { map.setView(pin.getLatLng(), Math.max(map.getZoom(), 16), { animate: false }); pins.zoomToShowLayer(pin, () => pin.openPopup()); });
     li.append(button, goLink(lot, '導航'));
     $('list').append(li);
   });
@@ -102,7 +113,12 @@ function setOrigin(point, label, options = {}) {
   place = options.place ?? null;
   approximate = options.approximate ?? false;
   placePin.clearLayers();
-  if (place) L.marker(center, { title: place.name, alt: place.name }).bindTooltip(place.name).addTo(placePin);
+  if (origin !== '地圖中心') {
+    L.circle(center, { radius: NEARBY_M, color: '#1f6feb', weight: 1.5, dashArray: '5 6', fillOpacity: 0.05, interactive: false }).addTo(placePin);
+    const name = place?.name ?? '我的位置';
+    L.marker(center, { icon: placeIcon, title: name, alt: name, zIndexOffset: 1000 })
+      .bindTooltip(name, { permanent: true, direction: 'top', offset: [0, -12] }).addTo(placePin);
+  }
   if (!options.keepChoices) $('choices').hidden = true;
   render();
 }
