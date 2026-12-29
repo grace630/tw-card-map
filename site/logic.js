@@ -114,7 +114,7 @@ export function pickPlaces(results, query) {
 }
 
 // 只知道大概位置時，把名稱和地址交給 Google 地圖找
-export const directionsUrl = (lot) => `https://www.google.com/maps/dir/?api=1&destination=${lot.approx ? encodeURIComponent(`${lot.name}停車場 ${lot.address}`) : `${lot.lat},${lot.lng}`}&travelmode=driving`;
+export const directionsUrl = (lot) => `https://www.google.com/maps/dir/?api=1&destination=${lot.approx ? encodeURIComponent(`${lot.name}停車場 ${lot.address.replace(/[(（].*$/, '')}`) : `${lot.lat},${lot.lng}`}&travelmode=driving`;
 
 // 嘟嘟房和車麻吉是同一個停車場時，只留嘟嘟房那筆
 export function mergeLots(taiwan, dodo, mochi, tps = []) {

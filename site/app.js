@@ -253,6 +253,7 @@ function showBenefit(benefit, today) {
     if (o.note) li.append(`：${o.note}`);
     $('operators').append(li);
   }
+  $('operators').parentElement.hidden = !$('operators').children.length;
 }
 
 try {
