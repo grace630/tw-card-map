@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { STATUS, taiwanToday, termsState, activeOperators, nearestLots, formatDistance, addressQueries, parsePlaces, directionsUrl, circlePolygon, distanceM } from '../site/logic.js';
+import { STATUS, taiwanToday, termsState, activeOperators, nearestLots, formatDistance, parseAddress, placeQueries, pickPlaces, parseCoordinates, directionsUrl, circlePolygon, distanceM } from '../site/logic.js';
 import { toLot } from '../scripts/lots.mjs';
 
 const json = (f) => JSON.parse(readFileSync(new URL(`../site/data/${f}`, import.meta.url)));
@@ -53,21 +53,47 @@ test('依距離排序，預設隱藏不適用，並可依車高篩選', () => {
   assert.equal(formatDistance(1530), '1.5 公里');
 });
 
-test('地址逐步簡化，並標示約略位置', () => {
-  assert.deepEqual(addressQueries('臺北市信義區市府路４５號１樓'), [
-    { q: '台北市信義區市府路45號1樓', approximate: false },
-    { q: '台北市信義區市府路45號', approximate: false },
-    { q: '台北市信義區市府路', approximate: true },
-  ]);
-  assert.deepEqual(addressQueries('台中市西區五權三街10巷5之2號').map((x) => x.q), ['台中市西區五權三街10巷5之2號', '台中市西區五權三街10巷', '台中市西區五權三街']);
-  assert.deepEqual(addressQueries('鼎泰豐 信義店'), [{ q: '鼎泰豐 信義店', approximate: false }]);
-  assert.deepEqual(addressQueries(' '), []);
+test('拆解台灣地址', () => {
+  const show = (t) => { const a = parseAddress(t); return a && [a.county, a.district, a.road, a.number].map((x) => x ?? '').join('|'); };
+  assert.equal(show('臺北市信義區市府路４５號１樓'), '台北市|信義區|市府路|45');
+  assert.equal(show('台北市中山區市民大道三段8號'), '台北市|中山區|市民大道三段|8');
+  assert.equal(show('桃園市平鎮區中豐路10號'), '桃園市|平鎮區|中豐路|10');
+  assert.equal(show('新竹縣竹北市光明六路10號'), '新竹縣|竹北市|光明六路|10');
+  assert.equal(show('110台北市信義區信義路5段7號'), '台北市|信義區|信義路五段|7');
+  assert.equal(show('台中市西區五權三街10巷5弄3之2號'), '台中市|西區|五權三街10巷5弄|3-2');
+  assert.equal(show('242新北市新莊區榮和里新莊路218號'), '新北市|新莊區|新莊路|218');
+  assert.equal(show('台北市信義區西村里8鄰市府路45號'), '台北市|信義區|市府路|45');
+  assert.equal(show('台中市大里區大里路1號'), '台中市|大里區|大里路|1');
+  assert.equal(show('新北市八里區中山路二段1號'), '新北市|八里區|中山路二段|1');
+  assert.equal(show('市府路45號'), '||市府路|45');
+  assert.equal(show('鼎泰豐信義店'), null);
 });
 
-test('搜尋結果去除重複，導航連結正確', () => {
-  const r = { name: '台北101', display_name: '台北101, 7號, 信義路五段', lat: '25.0336', lon: '121.5648' };
-  assert.deepEqual(parsePlaces([r, { ...r }]).map((p) => p.name), ['台北101']);
-  assert.equal(parsePlaces([{ ...r, name: '' }])[0].name, '台北101');
+test('查詢順序', () => {
+  const q = (t) => placeQueries(t).map((x) => x.q);
+  assert.deepEqual(q('台北市信義區市府路45號'), ['45 市府路, 信義區, 台北市', '市府路, 信義區, 台北市']);
+  assert.deepEqual(q('鼎泰豐信義店'), ['鼎泰豐信義店', '鼎泰豐 信義', '鼎泰豐']);
+  assert.deepEqual(q('誠品生活松菸'), ['誠品生活松菸', '誠品生活松菸店', '誠品生活 松菸', '誠品生活']);
+  assert.deepEqual(q('鼎泰豐'), ['鼎泰豐', '鼎泰豐店']);
+  assert.deepEqual(q(' '), []);
+});
+
+test('剔除路名不符的結果，精確門牌優先', () => {
+  const r = (road, house_number, suburb = '信義區', name = '') => ({ name, lat: '25.03', lon: '121.56', address: { road, house_number, suburb, city: '臺北市' } });
+  const [query] = placeQueries('台北市信義區市府路45號');
+  assert.deepEqual(pickPlaces([r('基隆路一段', '45')], query), []);
+  const found = pickPlaces([r('市府路'), r('市府路', '45', '信義區', '甲店'), r('市府路', '45', '信義區', '乙店')], query);
+  assert.deepEqual(found.map((p) => [p.detail, p.precise]), [['台北市信義區市府路45號', true], ['台北市信義區市府路', false]]);
+  const branch = { kind: 'branch', q: '鼎泰豐 信義', hint: '信義' };
+  assert.match(pickPlaces([r('信義路二段', '194', '大安區', '鼎泰豐'), r('松高路', '19', '信義區', '鼎泰豐')], branch)[0].detail, /信義區松高路19號/);
+});
+
+test('座標與 Google 地圖網址', () => {
+  assert.deepEqual(parseCoordinates('25.0336, 121.5648'), { lat: 25.0336, lng: 121.5648 });
+  assert.deepEqual(parseCoordinates('https://www.google.com/maps/place/x/@25.1,121.1,17z/data=!3d25.2!4d121.2'), { lat: 25.2, lng: 121.2 });
+  assert.equal(parseCoordinates('https://maps.app.goo.gl/abc'), null);
+  assert.equal(parseCoordinates('35.68, 139.76'), null);
+  assert.equal(parseCoordinates('台北101'), null);
   assert.equal(directionsUrl({ lat: 25, lng: 121 }), 'https://www.google.com/maps/dir/?api=1&destination=25,121&travelmode=driving');
 });
 

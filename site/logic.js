@@ -33,25 +33,77 @@ export function nearestLots(lots, center, { showAll, minHeight = 0 }) {
     .sort((a, b) => a.distance - b.distance);
 }
 
-// OpenStreetMap 的台灣門牌不完整，找不到時依序去掉樓層、門牌、巷弄再查。
-export function addressQueries(input) {
-  const full = input.normalize('NFKC').replace(/臺/g, '台').replace(/\s+/g, ' ').trim();
-  const noFloor = full.replace(/(號(?:之\d+)?).*$/, '$1');
-  const noNumber = noFloor.replace(/\d+(?:[-之]\d+)?號(?:之\d+)?$/, '');
-  const roadOnly = noNumber.replace(/\d+巷.*$/, '');
-  return [...new Set([full, noFloor, noNumber, roadOnly].map((q) => q.trim()).filter((q) => q.length > 1))]
-    .map((q, i) => ({ q, approximate: i > 0 && q !== noFloor }));
+const normalize = (s) => s.normalize('NFKC').replace(/臺/g, '台').replace(/[\s,，、]+/g, ' ').trim();
+const inTaiwan = (p) => p.lat > 21.5 && p.lat < 26.5 && p.lng > 118 && p.lng < 122.5;
+
+// 支援「25.03, 121.56」與 Google 地圖的完整網址
+export function parseCoordinates(input) {
+  const text = input.normalize('NFKC').trim();
+  const m = /^https?:/.test(text)
+    ? text.match(/!3d(-?\d+\.\d+)!4d(-?\d+\.\d+)/) || text.match(/@(-?\d+\.\d+),(-?\d+\.\d+)/) || text.match(/[?&](?:q|query|destination)=(-?\d+\.\d+)(?:,|%2C)\+?(-?\d+\.\d+)/i)
+    : text.match(/^\(?(-?\d+\.\d+)[,\s]+(-?\d+\.\d+)\)?$/);
+  const p = m && { lat: Number(m[1]), lng: Number(m[2]) };
+  return p && inTaiwan(p) ? p : null;
 }
 
-export function parsePlaces(results) {
+export function parseAddress(input) {
+  const m = normalize(input).replace(/ /g, '')
+    .match(/^(?:\d{3,6})?(?:台灣)?([^縣市\d]{2}[縣市])?([^區\d]{1,3}[區鄉鎮市])?(?:[^\d路街里]{1,3}[里村](?=[^路街]+(?:路|街|大道)))?(?:\d+鄰)?(.*?(?:路|街|大道|巷|弄)(?:[一二三四五六七八九十\d]+段)?(?:\d+巷)?(?:\d+弄)?)(\d+(?:[-之]\d+)?)號/);
+  if (!m) return null;
+  const road = m[3].replace(/(\d)段/, (_, d) => `${'零一二三四五六七八九'[d]}段`);
+  return { county: m[1], district: m[2], road, number: m[4].replace('之', '-') };
+}
+
+// 依序嘗試的查詢。Nominatim 找台灣門牌時，號碼要放在路名前面。
+export function placeQueries(input) {
+  const text = normalize(input);
+  if (text.length < 2) return [];
+  const address = parseAddress(text);
+  if (address) {
+    const { county, district, road, number } = address;
+    const area = [district, county].filter(Boolean);
+    const main = road.replace(/\d+巷.*$/, '');
+    return [
+      { kind: 'address', q: [`${number} ${road}`, ...area].join(', '), road, number },
+      { kind: 'road', q: [road, ...area].join(', '), road },
+      ...(main !== road ? [{ kind: 'road', q: [main, ...area].join(', '), road: main }] : []),
+    ];
+  }
+  const queries = [{ kind: 'exact', q: text }];
+  const isBranch = /[^商書飯酒]店$/.test(text);
+  const base = isBranch ? text.slice(0, -1) : text;
+  if (!isBranch && !/[路街道區站]$/.test(text)) queries.push({ kind: 'exact', q: `${text}店` });
+  const parts = base.split(' ');
+  const [brand, hint] = parts.length > 1 ? [parts.slice(0, -1).join(' '), parts.at(-1)] : [base.slice(0, -2), base.slice(-2)];
+  if (brand.length > 1 && (isBranch || parts.length > 1 || base.length >= 5)) {
+    queries.push({ kind: 'branch', q: `${brand} ${hint}`, hint }, { kind: 'branch', q: brand, hint });
+  }
+  return queries.filter((x, i) => queries.findIndex((y) => y.q === x.q) === i);
+}
+
+// 把搜尋結果整理成地點，並剔除路名不符的結果。precise 為 false 代表只找到大概位置。
+export function pickPlaces(results, query) {
   const seen = new Set();
-  return results.map((r) => {
-    const parts = r.display_name.split(',').map((s) => s.trim());
-    return { name: r.name || parts[0], detail: parts.slice(0, 5).join(', '), lat: Number(r.lat), lng: Number(r.lon) };
-  }).filter((p) => {
-    const key = `${p.name}|${p.lat.toFixed(3)}|${p.lng.toFixed(3)}`;
-    return Number.isFinite(p.lat) && Number.isFinite(p.lng) && !seen.has(key) && seen.add(key);
-  });
+  const places = [];
+  for (const r of results) {
+    const a = r.address || {};
+    const road = normalize(a.road || '');
+    const number = (a.house_number || '').replace('之', '-').replace('號', '');
+    if (query.road && road !== query.road) continue;
+    const p = { lat: Number(r.lat), lng: Number(r.lon) };
+    if (!inTaiwan(p)) continue;
+    const area = [a.city || a.county || a.state, a.suburb || a.city_district || a.town || a.village].filter(Boolean).map(normalize).join('');
+    const street = road + (number && road ? `${number}號` : '');
+    const precise = query.kind === 'exact' || (query.kind === 'address' && number === query.number);
+    const name = query.road ? (precise ? street : road) : r.name || street || area;
+    const detail = query.road ? area + (precise ? street : road) : `${name}（${area}${street}）`;
+    const key = precise || !query.road ? detail : `${area}${road}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    places.push({ ...p, name, detail, precise });
+  }
+  const score = (p) => (p.precise ? 2 : 0) + (query.hint && p.detail.includes(`${query.hint}區`) ? 1 : 0);
+  return places.sort((x, y) => score(y) - score(x));
 }
 
 export const directionsUrl = (lot) => `https://www.google.com/maps/dir/?api=1&destination=${lot.lat},${lot.lng}&travelmode=driving`;

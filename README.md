@@ -23,7 +23,7 @@ MapLibre GL JS（BSD-3-Clause）搭配 OpenFreeMap 向量底圖，免費、免 k
 
 ## 限制
 
-- 地點搜尋使用 OpenStreetMap Nominatim 公用服務（每秒最多 1 次、不可做輸入中自動完成），部分門牌或店名可能找不到。
+- 地點搜尋使用 OpenStreetMap Nominatim 公用服務（每秒最多 1 次、不可做輸入中自動完成）。門牌與店名並不完整，找不到時可貼上 Google 地圖座標。
 - 目前只收錄台灣聯通。嘟嘟房、24TPS 永固便利、車麻吉的場站尚未收錄。
 - 「信用卡折抵」是業者的整體標示，沒有區分銀行。
 - 優惠條件為 2026 年版本，2027 年條件確認後需更新 `benefit.json`。

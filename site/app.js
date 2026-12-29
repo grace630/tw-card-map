@@ -1,4 +1,4 @@
-import { STATUS, taiwanToday, termsState, activeOperators, nearestLots, formatDistance, addressQueries, parsePlaces, directionsUrl } from './logic.js';
+import { STATUS, taiwanToday, termsState, activeOperators, nearestLots, formatDistance, placeQueries, pickPlaces, parseCoordinates, directionsUrl } from './logic.js';
 import { createMap } from './map.js';
 
 const MAX_LIST = 30;
@@ -26,7 +26,7 @@ let map = null; // 底圖載入失敗時維持 null，清單和導航仍可使�
 let lots = [];
 let center = { lat: 25.0478, lng: 121.517 };
 let origin = '地圖中心';
-let approximate = false;
+let caveat = '';
 let placeName = '我的位置';
 
 async function getJson(url) {
@@ -78,7 +78,7 @@ function render() {
   const summary = !found.length ? '沒有符合條件的場站'
     : nearby ? `${origin}附近 1 公里內有 ${nearby} 個場站`
       : `${origin}附近 1 公里內沒有場站，最近的在 ${formatDistance(found[0].distance)}外`;
-  setStatus(`${summary}（直線距離）${approximate ? '。找不到完整門牌，目前是大概位置' : ''}`);
+  setStatus(`${summary}（直線距離）${caveat && `。${caveat}`}`);
   map?.setLots(found);
   $('list').replaceChildren(...found.slice(0, MAX_LIST).map((lot) => {
     const li = el('li');
@@ -109,14 +109,20 @@ function setOrigin(point, label, options = {}) {
   center = { lat: point.lat, lng: point.lng };
   origin = label;
   placeName = options.name ?? '我的位置';
-  approximate = options.approximate ?? false;
+  caveat = options.caveat ?? '';
   map?.setPlace(label === '地圖中心' ? null : center, placeName, NEARBY_M);
   if (!options.keepChoices) $('choices').hidden = true;
   render();
 }
 
-function choosePlace(places, chosen, isApproximate) {
-  setOrigin(chosen, `「${chosen.name}」`, { name: chosen.name, approximate: isApproximate, keepChoices: true });
+const CAVEATS = {
+  address: '找不到這個門牌，目前是同一條路的大概位置',
+  road: '找不到這個門牌，目前是同一條路的大概位置',
+  branch: '找不到完全相同的店名，請確認是不是這家',
+};
+
+function choosePlace(places, chosen, kind) {
+  setOrigin(chosen, `「${chosen.name}」`, { name: chosen.name, caveat: chosen.precise ? '' : CAVEATS[kind], keepChoices: true });
   fitNearby();
   const others = places.filter((p) => p !== chosen);
   $('choices').hidden = !others.length;
@@ -124,32 +130,41 @@ function choosePlace(places, chosen, isApproximate) {
     const li = el('li');
     const button = el('button', '', p.detail);
     button.type = 'button';
-    button.addEventListener('click', () => choosePlace(places, p, isApproximate));
+    button.addEventListener('click', () => choosePlace(places, p, kind));
     li.append(button);
     return li;
   }));
 }
 
-async function geocode(q) {
-  const params = new URLSearchParams({ q, format: 'jsonv2', countrycodes: 'tw', limit: '5', 'accept-language': 'zh-TW' });
-  const res = await fetch(`${NOMINATIM}?${params}`, { signal: AbortSignal.timeout(10000) });
+const pause = (ms) => new Promise((r) => { setTimeout(r, ms); });
+
+async function geocode(query) {
+  const params = new URLSearchParams({ q: query.q, format: 'jsonv2', countrycodes: 'tw', limit: '8', addressdetails: '1', 'accept-language': 'zh-TW' });
+  const request = () => fetch(`${NOMINATIM}?${params}`, { signal: AbortSignal.timeout(10000) });
+  const res = await request().catch(async () => { await pause(1500); return request(); });
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
-  return parsePlaces(await res.json());
+  return pickPlaces(await res.json(), query);
 }
 
 async function findPlace(text) {
-  const queries = addressQueries(text);
+  const point = parseCoordinates(text);
+  if (point) {
+    setOrigin(point, '這個位置', { name: '指定位置' });
+    return fitNearby();
+  }
+  if (/^\s*https?:/.test(text)) return setStatus('這個網址讀不到位置。請在 Google 地圖長按地點，複製座標後貼到這裡。', true);
+  const queries = placeQueries(text);
   if (!queries.length) return setStatus('請輸入至少兩個字。', true);
   $('placeButton').disabled = true;
   $('choices').hidden = true;
   setStatus('正在搜尋地點…');
   try {
-    for (const [i, { q, approximate: isApproximate }] of queries.entries()) {
-      if (i) await new Promise((r) => { setTimeout(r, 1100); }); // Nominatim 規定每秒最多 1 次
-      const places = await geocode(q);
-      if (places.length) return choosePlace(places, places[0], isApproximate);
+    for (const [i, query] of queries.entries()) {
+      if (i) await pause(1100); // Nominatim 規定每秒最多 1 次
+      const places = await geocode(query);
+      if (places.length) return choosePlace(places, places[0], query.kind);
     }
-    setStatus('找不到這個地點。可以加上縣市，或改用附近路名、地標。', true);
+    setStatus('找不到這個地點。可以改用地址或附近地標，或在 Google 地圖長按地點，複製座標貼到這裡。', true);
   } catch (err) {
     console.error(err);
     setStatus('地點搜尋暫時無法使用，請稍後再試，或直接移動地圖。', true);
