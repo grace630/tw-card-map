@@ -39,12 +39,14 @@ const OTHER_BRAND = /^(ViVi|城市車旅|詮營|和雲|國雲|千斗|歐特儀|�
 export function toDodoLots(stations, coords, mochiLots) {
   const byAddress = new Map(mochiLots.map((l) => [addressKey(l.address), l]).filter(([key]) => key));
   const byName = new Map(mochiLots.filter((l) => l.dodo).map((l) => [l.dodo, l]));
+  // 高架橋下等沒有門牌的場站，用完整地址比對
+  const byFullAddress = new Map(mochiLots.map((l) => [plain(l.address), l]));
   const lots = [];
   const missing = [];
   const merged = [];
   for (const s of stations) {
     if (!s.ctbc || /機車/.test(s.name)) continue;
-    const same = byName.get(dodoKey(s.name)) ?? byAddress.get(addressKey(s.address));
+    const same = byName.get(dodoKey(s.name)) ?? byAddress.get(addressKey(s.address)) ?? byFullAddress.get(plain(s.address));
     const at = same ?? coords[s.address];
     const twin = same && !OTHER_BRAND.test(same.name) ? same : null; // 地址相同但業者不同，只借用座標
     if (!at) { missing.push(s); continue; }

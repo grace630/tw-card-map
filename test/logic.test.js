@@ -171,3 +171,11 @@ test('搜尋紀錄：去重、上限、壞資料與無法儲存', () => {
   assert.deepEqual(readHistory(blocked), []);
   writeHistory(blocked, list);
 });
+
+test('沒有門牌的嘟嘟房場站用完整地址與車麻吉合併', () => {
+  const address = '台北市大安區建國南路高架橋下停車場(忠孝東路-和平東路)';
+  const mochi = [{ id: 'm-1', name: '建南高架站', address, lat: 25, lng: 121, status: 'ok' }];
+  const { lots, missing } = toDodoLots([{ name: '建南站', address, note: '', ctbc: true }, { name: '別站', address: '台北市某高架橋下', note: '', ctbc: true }], {}, mochi);
+  assert.equal(lots[0].twin, 'm-1');
+  assert.deepEqual(missing.map((s) => s.name), ['別站']);
+});

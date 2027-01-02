@@ -1,4 +1,4 @@
-{"updated":"2026-12-30","source":"http://www.24tps.com.tw/OtherServiceADV/CreditCardParkList.aspx","lots":[
+{"updated":"2027-01-02","source":"http://www.24tps.com.tw/OtherServiceADV/CreditCardParkList.aspx","lots":[
 {"id":"t-林森三","name":"24TPS 林森三","address":"台北市林森南路4-1.4-2號及青島東路9號地下一樓","lat":25.043627,"lng":121.523,"status":"ok","approx":true},
 {"id":"t-天祥站","name":"24TPS 天祥站","address":"台北市中山區中山北路3段2之1號","lat":25.063966,"lng":121.522051,"status":"ok","approx":true},
 {"id":"t-建國七","name":"24TPS 建國七","address":"台北市中山區南京東路三段8號","lat":25.051692,"lng":121.537258,"status":"ok"},
@@ -10,7 +10,9 @@
 {"id":"t-金華站","name":"24TPS 金華站","address":"台北市大安區金華街與金華街48巷交口空地","lat":25.030706,"lng":121.523248,"status":"ok","approx":true},
 {"id":"t-富敦站","name":"24TPS 富敦站","address":"台北市大安區敦化南路一段111號b1-b4","lat":25.044441,"lng":121.54941,"status":"ok"},
 {"id":"t-地政站","name":"24TPS 地政站","address":"台北市大安區信義路四段335巷6號B1~B3","lat":25.033813,"lng":121.556428,"status":"ok"},
+{"id":"t-信義二","name":"24TPS 信義二","address":"台北市信義區松智路與信義路交口空地","lat":25.03197,"lng":121.56541,"status":"ok","approx":true},
 {"id":"t-港墘站","name":"24TPS 港墘站","address":"台北市內湖區內湖路1段596號旁空地","lat":25.078813,"lng":121.577866,"status":"ok"},
+{"id":"t-潭美站","name":"24TPS 潭美站","address":"台北市內湖區金莊街18號(B棟)26號(A棟)地下b-b4","lat":25.06178,"lng":121.58742,"status":"ok"},
 {"id":"t-創世紀","name":"24TPS 創世紀","address":"台北市內湖區洲子街118、120號B1~3","lat":25.08076,"lng":121.568784,"status":"ok"},
 {"id":"t-內湖momo站","name":"24TPS 內湖momo站","address":"台北市內湖區洲子街90-98之1地下室","lat":25.079758,"lng":121.571207,"status":"ok"},
 {"id":"t-元吉站","name":"24TPS 元吉站","address":"台北市內湖區基湖路3巷47號B1~2","lat":25.080755,"lng":121.567173,"status":"ok"},
@@ -24,6 +26,7 @@
 {"id":"t-汐止二","name":"24TPS 汐止二","address":"新北市汐止區新台五路一段75號B1","lat":25.060764,"lng":121.64546,"status":"ok"},
 {"id":"t-汐止PC站","name":"24TPS 汐止PC站","address":"新北市汐止區新台五路一段79號地下3樓","lat":25.061727,"lng":121.645874,"status":"ok"},
 {"id":"t-汐止PB","name":"24TPS 汐止PB","address":"新北市汐止區新台五路一段81號B2","lat":25.061122,"lng":121.646308,"status":"ok"},
+{"id":"t-華江站","name":"24TPS 華江站","address":"新北市板橋區文化路2段華江橋旁空地","lat":25.03442,"lng":121.47629,"status":"ok","approx":true},
 {"id":"t-威力站","name":"24TPS 威力站","address":"新北市中和區中山路二段291號5-10樓","lat":25.002219,"lng":121.496138,"status":"ok"},
 {"id":"t-三重三","name":"24TPS 三重三","address":"新北市三重區中正北路29號地下1層","lat":25.067944,"lng":121.480732,"status":"ok"},
 {"id":"t-太平洋三","name":"24TPS 太平洋三","address":"新北市三重區重新路五段609巷10號地下2樓","lat":25.046131,"lng":121.46851,"status":"ok"},
