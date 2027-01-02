@@ -10,7 +10,7 @@ export function toTpsLots(stations, coords) {
   for (const s of stations) {
     const at = coords[s.address];
     if (!at) { missing.push(s); continue; }
-    lots.push({ id: `t-${s.name}`, name: `24TPS ${s.name}`, address: s.address, lat: at.lat, lng: at.lng, status: 'ok', ...(at.approx && { approx: true }) });
+    lots.push({ id: `t-${s.name}`, name: `24TPS ${s.name}`, address: s.address, lat: at.lat, lng: at.lng, status: 'ok', ...(at.approx && { approx: true }), ...(at.note && { note: at.note }) });
   }
   return { lots, missing };
 }

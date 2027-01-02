@@ -179,3 +179,11 @@ test('沒有門牌的嘟嘟房場站用完整地址與車麻吉合併', () => {
   assert.equal(lots[0].twin, 'm-1');
   assert.deepEqual(missing.map((s) => s.name), ['別站']);
 });
+
+test('座標檔的提醒會帶進場站資料', () => {
+  const at = { lat: 24, lng: 120, approx: true, status: 'limited', note: '施工封閉' };
+  const [d] = toDodoLots([{ name: '甲', address: 'A', note: '', ctbc: true }], { A: at }, []).lots;
+  assert.deepEqual([d.status, d.note, d.approx], ['limited', '施工封閉', true]);
+  const [t] = toTpsLots([{ name: '乙', address: 'B' }], { B: { lat: 23, lng: 120, approx: true, note: '位置推估' } }).lots;
+  assert.deepEqual([t.status, t.note, t.approx], ['ok', '位置推估', true]);
+});

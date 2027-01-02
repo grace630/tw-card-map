@@ -1,4 +1,4 @@
-{"updated":"2027-01-02","source":"http://www.24tps.com.tw/OtherServiceADV/CreditCardParkList.aspx","lots":[
+{"updated":"2027-01-03","source":"http://www.24tps.com.tw/OtherServiceADV/CreditCardParkList.aspx","lots":[
 {"id":"t-林森三","name":"24TPS 林森三","address":"台北市林森南路4-1.4-2號及青島東路9號地下一樓","lat":25.043627,"lng":121.523,"status":"ok","approx":true},
 {"id":"t-天祥站","name":"24TPS 天祥站","address":"台北市中山區中山北路3段2之1號","lat":25.063966,"lng":121.522051,"status":"ok","approx":true},
 {"id":"t-建國七","name":"24TPS 建國七","address":"台北市中山區南京東路三段8號","lat":25.051692,"lng":121.537258,"status":"ok"},
@@ -31,5 +31,6 @@
 {"id":"t-三重三","name":"24TPS 三重三","address":"新北市三重區中正北路29號地下1層","lat":25.067944,"lng":121.480732,"status":"ok"},
 {"id":"t-太平洋三","name":"24TPS 太平洋三","address":"新北市三重區重新路五段609巷10號地下2樓","lat":25.046131,"lng":121.46851,"status":"ok"},
 {"id":"t-輔大站","name":"24TPS 輔大站","address":"新北市新莊區中正路562號旁空地","lat":25.031058,"lng":121.428938,"status":"ok"},
-{"id":"t-新莊二","name":"24TPS 新莊二","address":"新北市新莊區中正路649-1號地下2樓","lat":25.030677,"lng":121.43039,"status":"ok","approx":true}
+{"id":"t-新莊二","name":"24TPS 新莊二","address":"新北市新莊區中正路649-1號地下2樓","lat":25.030677,"lng":121.43039,"status":"ok","approx":true},
+{"id":"t-台南一站","name":"24TPS 台南一站","address":"台南市中華東路101號旁空地","lat":22.98625,"lng":120.23364,"status":"ok","approx":true,"note":"官網沒寫中華東路幾段，圖釘是依二段 101 號推估，可能不對，前往前請先電話確認：(02)2799-1001"}
 ]}

@@ -52,6 +52,8 @@ export function toDodoLots(stations, coords, mochiLots) {
     if (!at) { missing.push(s); continue; }
     const lot = { id: `d-${s.name}`, name: `嘟嘟房 ${s.name}`, address: s.address, lat: at.lat, lng: at.lng, status: 'ok' };
     if (!same && at.approx) lot.approx = true;
+    if (!same && at.status) lot.status = at.status;
+    if (!same && at.note) lot.note = at.note;
     if (twin) {
       merged.push(twin.id);
       lot.twin = twin.id;
