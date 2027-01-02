@@ -244,6 +244,7 @@ function showBenefit(benefit, today) {
       : `以下條件到 ${until} 為止，下一年度尚未確認。`;
     $('terms').hidden = false;
   }
+  $('period').textContent = `適用期間：${benefit.validFrom.replaceAll('-', '/')} 到 ${until}`;
   $('thresholds').append(...benefit.thresholds.map((t) => el('li', '', t)));
   $('source').href = benefit.source;
   $('eligibility').href = benefit.eligibility;

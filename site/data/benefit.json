@@ -1,8 +1,8 @@
 {
   "card": "中國信託鼎極卡",
-  "checked": "2026-12-30",
-  "validFrom": "2026-01-01",
-  "validUntil": "2026-12-31",
+  "checked": "2027-01-02",
+  "validFrom": "2027-01-01",
+  "validUntil": "2027-12-31",
   "source": "https://www.ctbcbank.com/twrbo/zh_tw/cc_index/cc_additional/cc_add_index/cc_add_urbanpark.html",
   "eligibility": "https://www.ctbcbank.com/content/dam/minisite/long/creditcard/NB2023032527/info.html",
   "thresholds": ["前 1 個月帳單新增消費達 2 萬元", "前 3 個月帳單累計達 10 萬元", "前 12 個月帳單累計達 60 萬元"],
@@ -10,7 +10,6 @@
     { "name": "台灣聯通", "mapped": true, "url": "https://www.taiwan-parking.com.tw/#/parking-lots" },
     { "name": "中興嘟嘟房", "mapped": true, "url": "https://www.dodohome.com.tw/" },
     { "name": "24TPS 永固便利", "mapped": true, "url": "http://www.24tps.com.tw/" },
-    { "name": "車麻吉 Autopass", "mapped": true, "url": "https://help.mochipay.xyz/payment/common-issue/howto", "note": "需先在 App 綁卡並開啟自動折抵" },
-    { "name": "詮營", "mapped": false, "until": "2026-12-31", "url": "https://www.parkinsys.com.tw/", "note": "2027/1/1 起不再適用" }
+    { "name": "車麻吉 Autopass", "mapped": true, "url": "https://help.mochipay.xyz/payment/common-issue/howto", "note": "需先在 App 綁卡並開啟自動折抵" }
   ]
 }

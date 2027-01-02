@@ -66,7 +66,7 @@ export function toMochiLots(parkinglots, collections, list) {
       status: agrees ? 'ok' : refused ? 'none' : 'unknown',
     };
     if (lot.status === 'unknown') lot.note = '車麻吉的地圖與說明頁標示不一致，請以 App 地圖上的「免」字為準';
-    if (lot.status === 'ok' && /詮營/.test(p.name)) { lot.status = 'limited'; lot.note = '詮營與中信的合作到 2026/12/31，之後請先確認'; }
+    if (lot.status === 'ok' && /詮營/.test(p.name)) { lot.status = 'limited'; lot.note = '詮營不在中信 2027 年合作業者名單，但車麻吉仍標示適用，請以 App 地圖上的「免」字為準'; }
     const { price, charge_mode: mode } = p.current_price ?? {};
     const unit = { per_hour: '小時', per_use: '次' }[mode];
     if (Number(price) > 0 && unit) lot.rate = `參考費率 ${Number(price)} 元/${unit}`;

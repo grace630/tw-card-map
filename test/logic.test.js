@@ -37,12 +37,14 @@ test('分類規則', () => {
   assert.equal(lot('甲場', undefined, { is_car: 0, is_temp: 0 }).status, 'ok');
 });
 
-test('條款期限與詮營終止日', () => {
-  assert.equal(termsState(benefit, '2026-06-01'), 'active');
-  assert.equal(termsState(benefit, '2026-12-31'), 'ending');
-  assert.equal(termsState(benefit, '2027-01-01'), 'expired');
-  const has = (d) => activeOperators(benefit, d).some((o) => o.name === '詮營');
-  assert.ok(has('2026-12-31') && !has('2027-01-01'));
+test('條款期限與業者終止日', () => {
+  assert.equal(termsState(benefit, '2027-01-02'), 'active');
+  assert.equal(termsState(benefit, '2027-12-31'), 'ending');
+  assert.equal(termsState(benefit, '2028-01-01'), 'expired');
+  assert.deepEqual(benefit.operators.map((o) => o.name), ['台灣聯通', '中興嘟嘟房', '24TPS 永固便利', '車麻吉 Autopass']);
+  const sample = { operators: [{ name: '甲' }, { name: '乙', until: '2026-12-31' }] };
+  assert.equal(activeOperators(sample, '2026-12-31').length, 2);
+  assert.equal(activeOperators(sample, '2027-01-01').length, 1);
   assert.equal(taiwanToday(new Date('2026-12-31T16:00:00Z')), '2027-01-01');
 });
 
